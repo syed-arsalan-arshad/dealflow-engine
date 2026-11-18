@@ -1,6 +1,6 @@
 # Dealflow engine
 
-Phase 1 foundation implemented and verified locally. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. There are no opportunity APIs, bulk processor, seeding or benchmarks yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
+Phase 2 foundation APIs implemented. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. The bulk processor, large dataset seeding and benchmarks are not implemented yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
 
 ## Prerequisites
 
@@ -45,4 +45,33 @@ Tests run Jest with Node's experimental VM modules option to load NestJS's ESM p
 
 ## What comes later
 
-Phase 2 adds the small opportunity API and transition history; later approved phases add bulk submission, background processing, recovery, isolation and real measurements. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
+Later approved phases add bulk submission, background processing, recovery, isolation and real measurements. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
+
+## Phase 2: opportunity APIs
+
+The migration creates workspace, stage, opportunity and transition tables. There are deliberately no public workspace or stage management endpoints. After Compose starts, load the small development fixture:
+
+```sh
+docker compose -p dealflow-phase1 exec -T postgres psql -U dealflow -d dealflow < scripts/seed-foundation.sql
+```
+
+The fixture workspace is `11111111-1111-4111-8111-111111111111`; its stages are `22222222-2222-4222-8222-222222222222` (New) and `33333333-3333-4333-8333-333333333333` (Qualified). Set the base URL according to your configured host port; this machine uses `http://localhost:13000`.
+
+```sh
+curl -X POST http://localhost:13000/workspaces/11111111-1111-4111-8111-111111111111/opportunities \
+  -H 'Content-Type: application/json' -H 'X-Workspace-Id: 11111111-1111-4111-8111-111111111111' \
+  -d '{"name":"Acme deal","stageId":"22222222-2222-4222-8222-222222222222","ownerId":"owner-1","status":"open","valueMinor":12500}'
+```
+
+The response has an `id`, `stageId`, `version` (initially 1), integer `valueMinor`, and timestamps. Substitute the returned ID below:
+
+```sh
+curl -X PATCH http://localhost:13000/workspaces/11111111-1111-4111-8111-111111111111/opportunities/OPPORTUNITY_ID/stage \
+  -H 'Content-Type: application/json' -H 'X-Workspace-Id: 11111111-1111-4111-8111-111111111111' \
+  -d '{"stageId":"33333333-3333-4333-8333-333333333333"}'
+
+curl 'http://localhost:13000/workspaces/11111111-1111-4111-8111-111111111111/opportunities?stageId=33333333-3333-4333-8333-333333333333&limit=50' \
+  -H 'X-Workspace-Id: 11111111-1111-4111-8111-111111111111'
+```
+
+A move updates the version and records a transition in the same transaction. Moving to the current stage is a no-op. The list returns `{ "items": [...], "nextCursor": null }`; if `nextCursor` is non-null, provide it as `after` for the next page. Missing/mismatched workspace headers and invalid data return 400; unknown or cross-workspace resources return 404. Tenant headers are not authentication. Values are integer minor units and currency is assumed consistent within a workspace.

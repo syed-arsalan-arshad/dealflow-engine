@@ -1,6 +1,6 @@
 # Design — initial draft
 
-Phase 0 proposal, not implemented. The final assignment asks for a 2–3 page design; this working draft will be tightened after measurements.
+Phase 2 implements the opportunity foundation; bulk behavior below remains a proposal. The final assignment asks for a 2–3 page design; this working draft will be tightened after measurements.
 
 ## Contract and assumptions
 
