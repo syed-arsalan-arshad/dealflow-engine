@@ -1,0 +1,14 @@
+# Local settings and generated files
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Local working documents
+/docs/
+/ARCHITECTURE.md
+/IMPLEMENTATION_PLAN.md
