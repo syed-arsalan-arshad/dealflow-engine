@@ -55,23 +55,25 @@ The migration creates workspace, stage, opportunity and transition tables. There
 docker compose -p dealflow-phase1 exec -T postgres psql -U dealflow -d dealflow < scripts/seed-foundation.sql
 ```
 
-The fixture workspace is `11111111-1111-4111-8111-111111111111`; its stages are `22222222-2222-4222-8222-222222222222` (New) and `33333333-3333-4333-8333-333333333333` (Qualified). Set the base URL according to your configured host port; this machine uses `http://localhost:13000`.
+The command prints the workspace and stage IDs. They are assigned by PostgreSQL and may differ between databases. In a fresh database they will normally be workspace `1`, New stage `1`, and Qualified stage `2`; verify the printed IDs before using the examples. IDs in URLs and the header are decimal strings, and JSON ID fields must be strings to preserve the full BIGINT range. Set the base URL according to your configured host port; this machine uses `http://localhost:13000`.
 
 ```sh
-curl -X POST http://localhost:13000/workspaces/11111111-1111-4111-8111-111111111111/opportunities \
-  -H 'Content-Type: application/json' -H 'X-Workspace-Id: 11111111-1111-4111-8111-111111111111' \
-  -d '{"name":"Acme deal","stageId":"22222222-2222-4222-8222-222222222222","ownerId":"owner-1","status":"open","valueMinor":12500}'
+curl -X POST http://localhost:13000/workspaces/1/opportunities \
+  -H 'Content-Type: application/json' -H 'X-Workspace-Id: 1' \
+  -d '{"name":"Acme deal","stageId":"1","ownerId":"owner-1","status":"open","valueMinor":12500}'
 ```
 
-The response has an `id`, `stageId`, `version` (initially 1), integer `valueMinor`, and timestamps. Substitute the returned ID below:
+The response has a string `id`, `workspaceId`, `stageId`, integer `version` (initially 1), integer `valueMinor`, and timestamps. Substitute the returned ID and fixture IDs below:
 
 ```sh
-curl -X PATCH http://localhost:13000/workspaces/11111111-1111-4111-8111-111111111111/opportunities/OPPORTUNITY_ID/stage \
-  -H 'Content-Type: application/json' -H 'X-Workspace-Id: 11111111-1111-4111-8111-111111111111' \
-  -d '{"stageId":"33333333-3333-4333-8333-333333333333"}'
+curl -X PATCH http://localhost:13000/workspaces/1/opportunities/OPPORTUNITY_ID/stage \
+  -H 'Content-Type: application/json' -H 'X-Workspace-Id: 1' \
+  -d '{"stageId":"2"}'
 
-curl 'http://localhost:13000/workspaces/11111111-1111-4111-8111-111111111111/opportunities?stageId=33333333-3333-4333-8333-333333333333&limit=50' \
-  -H 'X-Workspace-Id: 11111111-1111-4111-8111-111111111111'
+curl 'http://localhost:13000/workspaces/1/opportunities?stageId=2&limit=50' \
+  -H 'X-Workspace-Id: 1'
 ```
+
+The forward migration from the previous UUID-based Phase 2 schema preserves existing rows and relationships but assigns new numeric IDs, so old URLs and external references no longer work. It takes exclusive table locks and rewrites the affected tables; schedule downtime for any populated deployment and back up first. Its downgrade is intentionally unsupported because the original UUID mapping is not retained. The earlier migration is retained as migration history; the next migration produces the current BIGINT schema on both existing and fresh databases.
 
 A move updates the version and records a transition in the same transaction. Moving to the current stage is a no-op. The list returns `{ "items": [...], "nextCursor": null }`; if `nextCursor` is non-null, provide it as `after` for the next page. Missing/mismatched workspace headers and invalid data return 400; unknown or cross-workspace resources return 404. Tenant headers are not authentication. Values are integer minor units and currency is assumed consistent within a workspace.

@@ -9,21 +9,23 @@ import { GenericContainer, StartedTestContainer } from "testcontainers";
 import request from "supertest";
 import { DataSource } from "typeorm";
 import { randomUUID } from "node:crypto";
+import { MigrationLedgerIdentity1795305600000 } from "../../src/infrastructure/database/migrations/1795305600000-MigrationLedgerIdentity";
+import { BigintIdentities1795219200000 } from "../../src/infrastructure/database/migrations/1795219200000-BigintIdentities";
 import { AppModule } from "../../src/app.module";
 import { OpportunityFoundation1795132800000 } from "../../src/infrastructure/database/migrations/1795132800000-OpportunityFoundation";
 import { TransitionRepository } from "../../src/modules/transitions/repositories/transition.repository";
 
-const ws = randomUUID(),
-  other = randomUUID(),
-  stageA = randomUUID(),
-  stageB = randomUUID(),
-  otherStage = randomUUID();
+let ws: string,
+  other: string,
+  stageA: string,
+  stageB: string,
+  otherStage: string;
 const payload = {
   name: "Deal",
   ownerId: "owner-1",
   status: "open",
   valueMinor: 12500,
-  stageId: stageA,
+  stageId: "",
 };
 describe("opportunities API with real PostgreSQL", () => {
   let postgres: StartedPostgreSqlContainer,
@@ -68,16 +70,60 @@ describe("opportunities API with real PostgreSQL", () => {
     } finally {
       await runner.release();
     }
-    await db.query("INSERT INTO workspaces(id,name) VALUES ($1,$2),($3,$4)", [
-      ws,
-      "one",
-      other,
-      "two",
+    // A real legacy UUID dataset checks that migration preserves references and data.
+    const legacyWs = randomUUID(),
+      legacyStageA = randomUUID(),
+      legacyStageB = randomUUID(),
+      legacyOpportunity = randomUUID();
+    await db.query("INSERT INTO workspaces(id,name) VALUES ($1,$2)", [
+      legacyWs,
+      "legacy",
     ]);
     await db.query(
-      "INSERT INTO stages(id,workspace_id,name,position) VALUES ($1,$2,$3,0),($4,$2,$5,1),($6,$7,$8,0)",
-      [stageA, ws, "New", stageB, "Won", otherStage, other, "Other"],
+      "INSERT INTO stages(id,workspace_id,name,position) VALUES ($1,$2,$3,0),($4,$2,$5,1)",
+      [legacyStageA, legacyWs, "legacy-new", legacyStageB, "legacy-qualified"],
     );
+    await db.query(
+      "INSERT INTO opportunities(id,workspace_id,stage_id,name,owner_id,status,value_minor,version) VALUES ($1,$2,$3,$4,$5,$6,$7,2)",
+      [
+        legacyOpportunity,
+        legacyWs,
+        legacyStageB,
+        "legacy-deal",
+        "owner",
+        "open",
+        100,
+      ],
+    );
+    await db.query(
+      "INSERT INTO opportunity_transitions(id,workspace_id,opportunity_id,from_stage_id,to_stage_id) VALUES ($1,$2,$3,$4,$5)",
+      [randomUUID(), legacyWs, legacyOpportunity, legacyStageA, legacyStageB],
+    );
+    const upgrade = db.createQueryRunner();
+    await upgrade.startTransaction();
+    try {
+      await new BigintIdentities1795219200000().up(upgrade);
+      await upgrade.commitTransaction();
+    } catch (error) {
+      await upgrade.rollbackTransaction();
+      throw error;
+    } finally {
+      await upgrade.release();
+    }
+    const workspaces = (await db.query(
+      "INSERT INTO workspaces(name) VALUES ($1),($2) RETURNING id",
+      ["one", "two"],
+    )) as { id: string }[];
+    ws = workspaces[0].id;
+    other = workspaces[1].id;
+    const stages = (await db.query(
+      "INSERT INTO stages(workspace_id,name,position) VALUES ($1,$2,0),($1,$3,1),($4,$5,0) RETURNING id",
+      [ws, "New", "Won", other, "Other"],
+    )) as { id: string }[];
+    stageA = stages[0].id;
+    stageB = stages[1].id;
+    otherStage = stages[2].id;
+    payload.stageId = stageA;
   });
   afterAll(async () => {
     if (app) await app.close();
@@ -96,6 +142,91 @@ describe("opportunities API with real PostgreSQL", () => {
     ).body as { id: string; version: number };
   }
 
+  it("preserves legacy opportunity and transition relationships and creates identity columns", async () => {
+    const rows = await db.query(
+      `SELECT w.name AS workspace, o.name, o.version, s.name AS stage, f.name AS from_stage, t.name AS to_stage FROM opportunities o JOIN workspaces w ON w.id=o.workspace_id JOIN stages s ON s.workspace_id=o.workspace_id AND s.id=o.stage_id JOIN opportunity_transitions h ON h.workspace_id=o.workspace_id AND h.opportunity_id=o.id JOIN stages f ON f.workspace_id=h.workspace_id AND f.id=h.from_stage_id JOIN stages t ON t.workspace_id=h.workspace_id AND t.id=h.to_stage_id WHERE w.name=$1`,
+      ["legacy"],
+    );
+    expect(rows).toEqual([
+      {
+        workspace: "legacy",
+        name: "legacy-deal",
+        version: "2",
+        stage: "legacy-qualified",
+        from_stage: "legacy-new",
+        to_stage: "legacy-qualified",
+      },
+    ]);
+    const columns = await db.query(
+      `SELECT table_name, data_type, identity_generation FROM information_schema.columns WHERE table_schema='public' AND column_name='id' AND table_name IN ('workspaces','stages','opportunities','opportunity_transitions') ORDER BY table_name`,
+    );
+    expect(columns).toHaveLength(4);
+    for (const column of columns as {
+      data_type: string;
+      identity_generation: string;
+    }[]) {
+      expect(column.data_type).toBe("bigint");
+      expect(column.identity_generation).toBe("ALWAYS");
+    }
+    await expect(
+      db.query("INSERT INTO workspaces(id,name) VALUES (99,'not allowed')"),
+    ).rejects.toThrow();
+  });
+  it("upgrades the TypeORM migration ledger without losing its history", async () => {
+    await db.query(
+      "CREATE TABLE migrations (id SERIAL PRIMARY KEY, timestamp bigint NOT NULL, name varchar NOT NULL)",
+    );
+    await db.query(
+      "INSERT INTO migrations(timestamp,name) VALUES (1, 'previous')",
+    );
+    const runner = db.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      await new MigrationLedgerIdentity1795305600000().up(runner);
+      await runner.commitTransaction();
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally {
+      await runner.release();
+    }
+    const metadata = await db.query(
+      "SELECT data_type, identity_generation FROM information_schema.columns WHERE table_name='migrations' AND column_name='id'",
+    );
+    expect(metadata).toEqual([
+      { data_type: "bigint", identity_generation: "ALWAYS" },
+    ]);
+    const rows = await db.query(
+      "INSERT INTO migrations(timestamp,name) VALUES (2, 'next') RETURNING id",
+    );
+    expect(rows[0].id).toBe("2");
+    expect(await db.query("SELECT name FROM migrations ORDER BY id")).toEqual([
+      { name: "previous" },
+      { name: "next" },
+    ]);
+  });
+  it("validates BIGINT IDs without losing precision", async () => {
+    await request(app.getHttpServer())
+      .get(`/workspaces/9223372036854775808/opportunities`)
+      .set("X-Workspace-Id", "9223372036854775808")
+      .query({ stageId: stageA })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get(`/workspaces/9223372036854775807/opportunities`)
+      .set("X-Workspace-Id", "9223372036854775807")
+      .query({ stageId: stageA })
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(url())
+      .set("X-Workspace-Id", ws)
+      .send({ ...payload, stageId: "01" })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(url())
+      .set("X-Workspace-Id", ws)
+      .send({ ...payload, stageId: 1 })
+      .expect(400);
+  });
   it("creates and atomically moves an opportunity, recording history and a no-op correctly", async () => {
     const created = await create();
     expect(created.version).toBe(1);

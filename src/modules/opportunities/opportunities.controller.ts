@@ -3,12 +3,12 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from "@nestjs/common";
 import { ApiHeader, ApiTags } from "@nestjs/swagger";
+import { BigintIdPipe } from "../../common/bigint-id";
 import { WorkspaceId } from "../../common/workspace";
 import {
   CreateOpportunityDto,
@@ -29,7 +29,7 @@ export class OpportunitiesController {
   }
   @Patch(":opportunityId/stage") move(
     @WorkspaceId() workspaceId: string,
-    @Param("opportunityId", new ParseUUIDPipe()) id: string,
+    @Param("opportunityId", new BigintIdPipe()) id: string,
     @Body() dto: MoveStageDto,
   ) {
     return this.service.move(workspaceId, id, dto.stageId);

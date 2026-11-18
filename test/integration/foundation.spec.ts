@@ -14,6 +14,9 @@ import { Queue } from "bullmq";
 import { BULK_QUEUE } from "../../src/infrastructure/queue/queue.constants";
 import { RedisHealthService } from "../../src/infrastructure/queue/redis-health.service";
 import { Foundation1795046400000 } from "../../src/infrastructure/database/migrations/1795046400000-Foundation";
+import { OpportunityFoundation1795132800000 } from "../../src/infrastructure/database/migrations/1795132800000-OpportunityFoundation";
+import { BigintIdentities1795219200000 } from "../../src/infrastructure/database/migrations/1795219200000-BigintIdentities";
+import { MigrationLedgerIdentity1795305600000 } from "../../src/infrastructure/database/migrations/1795305600000-MigrationLedgerIdentity";
 
 describe("foundation with PostgreSQL and Redis", () => {
   let postgres: StartedPostgreSqlContainer;
@@ -88,6 +91,41 @@ describe("foundation with PostgreSQL and Redis", () => {
     try {
       expect(await db.runMigrations()).toHaveLength(1);
       expect(await db.runMigrations()).toHaveLength(0);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it("runs the complete migration chain through TypeORM and records the ledger upgrade", async () => {
+    const db = new DataSource({
+      type: "postgres",
+      host: postgres.getHost(),
+      port: postgres.getPort(),
+      username: postgres.getUsername(),
+      password: postgres.getPassword(),
+      database: postgres.getDatabase(),
+      migrations: [
+        Foundation1795046400000,
+        OpportunityFoundation1795132800000,
+        BigintIdentities1795219200000,
+        MigrationLedgerIdentity1795305600000,
+      ],
+    });
+    await db.initialize();
+    try {
+      expect(await db.runMigrations({ transaction: "each" })).toHaveLength(3);
+      expect(await db.runMigrations({ transaction: "each" })).toHaveLength(0);
+      const rows = await db.query(
+        "SELECT table_name, data_type, identity_generation FROM information_schema.columns WHERE table_schema='public' AND column_name='id' ORDER BY table_name",
+      );
+      expect(rows).toHaveLength(5);
+      for (const row of rows as {
+        data_type: string;
+        identity_generation: string;
+      }[]) {
+        expect(row.data_type).toBe("bigint");
+        expect(row.identity_generation).toBe("ALWAYS");
+      }
     } finally {
       await db.destroy();
     }

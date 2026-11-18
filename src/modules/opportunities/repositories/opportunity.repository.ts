@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
 import { DataSource, EntityManager } from "typeorm";
 import { CreateOpportunityDto } from "../dto/opportunity.dto";
 
@@ -24,9 +23,8 @@ export class OpportunityRepository {
     manager: EntityManager,
   ): Promise<OpportunityRow> {
     const rows: OpportunityRow[] = await manager.query(
-      "INSERT INTO opportunities (id, workspace_id, stage_id, name, owner_id, status, value_minor) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *",
+      "INSERT INTO opportunities (workspace_id, stage_id, name, owner_id, status, value_minor) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
       [
-        randomUUID(),
         workspaceId,
         input.stageId,
         input.name,
@@ -67,7 +65,7 @@ export class OpportunityRepository {
     after?: string,
   ): Promise<OpportunityRow[]> {
     return this.db.manager.query(
-      "SELECT * FROM opportunities WHERE workspace_id = $1 AND stage_id = $2 AND ($3::uuid IS NULL OR id > $3::uuid) ORDER BY id LIMIT $4",
+      "SELECT * FROM opportunities WHERE workspace_id = $1 AND stage_id = $2 AND ($3::bigint IS NULL OR id > $3::bigint) ORDER BY id LIMIT $4",
       [workspaceId, stageId, after ?? null, limit + 1],
     ) as Promise<OpportunityRow[]>;
   }

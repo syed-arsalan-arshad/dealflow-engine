@@ -5,12 +5,12 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   Max,
   MaxLength,
   Min,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { IsBigintId } from "../../../common/bigint-id";
 
 export class CreateOpportunityDto {
   @ApiProperty({ example: "Acme renewal" })
@@ -18,7 +18,7 @@ export class CreateOpportunityDto {
   @IsNotEmpty()
   @MaxLength(200)
   name!: string;
-  @ApiProperty({ format: "uuid" }) @IsUUID() stageId!: string;
+  @ApiProperty({ type: String, example: "1" }) @IsBigintId() stageId!: string;
   @ApiProperty({ example: "owner-1" })
   @IsString()
   @IsNotEmpty()
@@ -37,10 +37,10 @@ export class CreateOpportunityDto {
   valueMinor!: number;
 }
 export class MoveStageDto {
-  @ApiProperty({ format: "uuid" }) @IsUUID() stageId!: string;
+  @ApiProperty({ type: String, example: "1" }) @IsBigintId() stageId!: string;
 }
 export class ListOpportunitiesDto {
-  @ApiProperty({ format: "uuid" }) @IsUUID() stageId!: string;
+  @ApiProperty({ type: String, example: "1" }) @IsBigintId() stageId!: string;
   @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
   @IsOptional()
   @Type(() => Number)
@@ -48,8 +48,8 @@ export class ListOpportunitiesDto {
   @Min(1)
   @Max(100)
   limit?: number;
-  @ApiPropertyOptional({ format: "uuid" })
+  @ApiPropertyOptional({ type: String, example: "1" })
   @IsOptional()
-  @IsUUID()
+  @IsBigintId()
   after?: string;
 }

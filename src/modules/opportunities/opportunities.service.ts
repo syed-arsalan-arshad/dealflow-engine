@@ -52,8 +52,7 @@ export class OpportunitiesService {
       if (!opportunity) throw new NotFoundException("Opportunity not found");
       if (!(await this.stages.exists(workspaceId, stageId, manager)))
         throw new NotFoundException("Stage not found");
-      if (opportunity.stage_id === stageId.toLowerCase())
-        return response(opportunity);
+      if (opportunity.stage_id === stageId) return response(opportunity);
       const updated = await this.opportunities.move(
         workspaceId,
         id,

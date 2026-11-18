@@ -3,7 +3,7 @@ import {
   createParamDecorator,
   ExecutionContext,
 } from "@nestjs/common";
-import { isUUID } from "class-validator";
+import { isBigintId } from "./bigint-id";
 type ScopedRequest = {
   header(name: string): string | undefined;
   params: Record<string, string | undefined>;
@@ -16,15 +16,15 @@ export const WorkspaceId = createParamDecorator(
     const path = request.params.workspaceId;
     if (
       !header ||
-      !isUUID(header) ||
+      !isBigintId(header) ||
       typeof path !== "string" ||
-      !isUUID(path) ||
-      header.toLowerCase() !== path.toLowerCase()
+      !isBigintId(path) ||
+      header !== path
     ) {
       throw new BadRequestException(
-        "X-Workspace-Id must be a UUID matching the workspace in the URL",
+        "X-Workspace-Id must be a positive BIGINT ID matching the workspace in the URL",
       );
     }
-    return path.toLowerCase();
+    return path;
   },
 );
