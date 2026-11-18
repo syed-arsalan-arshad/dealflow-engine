@@ -1,6 +1,6 @@
 # Design — initial draft
 
-Phase 2 implements the opportunity foundation; bulk behavior below remains a proposal. The final assignment asks for a 2–3 page design; this working draft will be tightened after measurements.
+Phase 3 implements durable bulk submission, idempotency, snapshot items and outbox records; publishing, processing, progress and recovery remain proposals. The final assignment asks for a 2–3 page design; this working draft will be tightened after measurements.
 
 ## Contract and assumptions
 
@@ -36,3 +36,9 @@ At 10x, 500,000 item materialization makes submission latency, WAL, disk and ind
 - No auth means header scoping prevents accidental data mixing, not malicious tenant impersonation.
 - A true distributed global cap and fair scheduling add complexity; implement and test them before claiming multi-replica guarantees.
 - Docker integration checks have passed locally; large-scale performance and recovery measurements remain future work. No figures are invented.
+
+## Phase 3 implementation notes
+
+Submission performs an initial workspace/key lookup for efficient retries. For a new request, the transaction validates stages, inserts a tentative job, and attempts to insert its key with `ON CONFLICT DO NOTHING`. When concurrent requests race, PostgreSQL waits on the unique constraint; the loser rolls back its tentative job and reads the winner in a fresh transaction, then compares normalized SHA-256 hashes. No tentative job survives. Both new submissions and identical replays return 202 with the job handle. Keys are 1–200 visible ASCII characters and retained indefinitely. Normalization treats absent/null optional fields alike, sorts the known fields into a fixed order, and canonicalizes UTC timestamps to milliseconds.
+
+A single parameterized `INSERT ... SELECT` captures at most 50,001 IDs and versions under one statement snapshot. More than 50,000 rolls back with 422. For zero matches the job is completed immediately with a completion timestamp; the transaction still writes an outbox event, so a future publisher/worker must safely ignore terminal jobs. Non-empty jobs remain queued in Phase 3. No polling endpoint or publisher exists yet; durable outbox rows alone do not execute work. Request-level idempotency is implemented; item-level processing and duplicate-delivery protection remain future work.

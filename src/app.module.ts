@@ -8,6 +8,7 @@ import { HealthRepository } from "./infrastructure/database/health.repository";
 import { BULK_QUEUE } from "./infrastructure/queue/queue.constants";
 import { HealthController } from "./health/health.controller";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module";
+import { BulkJobsModule } from "./modules/bulk-jobs/bulk-jobs.module";
 import { RedisHealthService } from "./infrastructure/queue/redis-health.service";
 
 @Module({})
@@ -35,7 +36,7 @@ export class AppModule {
           }),
         }),
         BullModule.registerQueue({ name: BULK_QUEUE }),
-        ...(role === "api" ? [OpportunitiesModule] : []),
+        ...(role === "api" ? [OpportunitiesModule, BulkJobsModule] : []),
       ],
       controllers: role === "api" ? [HealthController] : [],
       providers: [HealthRepository, RedisHealthService],
