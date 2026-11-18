@@ -1,0 +1,36 @@
+import { validateEnvironment } from "../../src/config/environment";
+import { databaseOptions } from "../../src/infrastructure/database/database.options";
+
+const valid = {
+  NODE_ENV: "test",
+  PORT: "3000",
+  DATABASE_HOST: "localhost",
+  DATABASE_PORT: "5432",
+  DATABASE_NAME: "dealflow",
+  DATABASE_USER: "dealflow",
+  DATABASE_PASSWORD: "secret",
+  API_DB_POOL_SIZE: "10",
+  WORKER_DB_POOL_SIZE: "5",
+  REDIS_HOST: "localhost",
+  REDIS_PORT: "6379",
+};
+
+describe("environment validation", () => {
+  it("parses numeric settings and assigns independent pool limits", () => {
+    const env = validateEnvironment(valid);
+    expect(env.PORT).toBe(3000);
+    expect(databaseOptions(env, "api").extra).toMatchObject({ max: 10 });
+    expect(databaseOptions(env, "worker").extra).toMatchObject({ max: 5 });
+    expect(databaseOptions(env, "api").synchronize).toBe(false);
+  });
+  it.each([
+    ["DATABASE_PASSWORD", ""],
+    ["PORT", "0"],
+    ["PORT", "65536"],
+    ["REDIS_PORT", "12x"],
+    ["WORKER_DB_POOL_SIZE", "-1"],
+    ["NODE_ENV", "unknown"],
+  ])("rejects invalid %s", (key, value) => {
+    expect(() => validateEnvironment({ ...valid, [key]: value })).toThrow(key);
+  });
+});
