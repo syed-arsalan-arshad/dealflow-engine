@@ -10,6 +10,10 @@ export interface Environment {
   WORKER_DB_POOL_SIZE: number;
   REDIS_HOST: string;
   REDIS_PORT: number;
+  BULK_CHUNK_SIZE: number;
+  BULK_WORKER_CONCURRENCY: number;
+  OUTBOX_POLL_INTERVAL_MS: number;
+  BULK_PROCESSING_ENABLED: boolean;
 }
 
 export function validateEnvironment(
@@ -38,6 +42,11 @@ export function validateEnvironment(
     return parsed;
   };
   const nodeEnv = required("NODE_ENV");
+  const optionalInt = (key: string, fallback: number, max: number): number =>
+    input[key] === undefined ? fallback : integer(key, max);
+  const enabled = input.BULK_PROCESSING_ENABLED ?? "true";
+  if (enabled !== "true" && enabled !== "false")
+    throw new Error("BULK_PROCESSING_ENABLED must be true or false");
   if (!["development", "test", "production"].includes(nodeEnv)) {
     throw new Error("NODE_ENV must be development, test or production");
   }
@@ -53,5 +62,13 @@ export function validateEnvironment(
     WORKER_DB_POOL_SIZE: integer("WORKER_DB_POOL_SIZE", 100),
     REDIS_HOST: required("REDIS_HOST"),
     REDIS_PORT: integer("REDIS_PORT", 65535),
+    BULK_CHUNK_SIZE: optionalInt("BULK_CHUNK_SIZE", 200, 1000),
+    BULK_WORKER_CONCURRENCY: optionalInt("BULK_WORKER_CONCURRENCY", 1, 20),
+    OUTBOX_POLL_INTERVAL_MS: optionalInt(
+      "OUTBOX_POLL_INTERVAL_MS",
+      1000,
+      60000,
+    ),
+    BULK_PROCESSING_ENABLED: enabled === "true",
   };
 }

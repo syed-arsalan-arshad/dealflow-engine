@@ -14,10 +14,7 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
   try {
     await app.get(RedisHealthService).ping();
-    Logger.log(
-      "Worker foundation connected; no processor is registered yet",
-      "Worker",
-    );
+    Logger.log("Worker process connected to PostgreSQL and Redis", "Worker");
   } catch (error) {
     await app.close();
     throw error;

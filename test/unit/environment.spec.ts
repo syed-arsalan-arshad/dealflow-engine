@@ -19,6 +19,12 @@ describe("environment validation", () => {
   it("parses numeric settings and assigns independent pool limits", () => {
     const env = validateEnvironment(valid);
     expect(env.PORT).toBe(3000);
+    expect(env.BULK_CHUNK_SIZE).toBe(200);
+    expect(env.BULK_PROCESSING_ENABLED).toBe(true);
+    expect(
+      validateEnvironment({ ...valid, BULK_PROCESSING_ENABLED: "false" })
+        .BULK_PROCESSING_ENABLED,
+    ).toBe(false);
     expect(databaseOptions(env, "api").extra).toMatchObject({ max: 10 });
     expect(databaseOptions(env, "worker").extra).toMatchObject({ max: 5 });
     expect(databaseOptions(env, "api").synchronize).toBe(false);
@@ -30,6 +36,8 @@ describe("environment validation", () => {
     ["REDIS_PORT", "12x"],
     ["WORKER_DB_POOL_SIZE", "-1"],
     ["NODE_ENV", "unknown"],
+    ["BULK_CHUNK_SIZE", "0"],
+    ["BULK_PROCESSING_ENABLED", "yes"],
   ])("rejects invalid %s", (key, value) => {
     expect(() => validateEnvironment({ ...valid, [key]: value })).toThrow(key);
   });

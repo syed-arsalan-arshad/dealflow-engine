@@ -23,6 +23,15 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_HOST: postgres
+      REDIS_HOST: redis
+    depends_on:
+      postgres: { condition: service_healthy }
+    command: npm run migration:run
   api:
     build: .
     env_file: .env
@@ -32,9 +41,9 @@ services:
     ports:
       - "127.0.0.1:${API_HOST_PORT:-3000}:3000"
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-    command: sh -c "npm run migration:run && npm run start:api"
+    command: npm run start:api
   worker:
     build: .
     env_file: .env
@@ -42,7 +51,7 @@ services:
       DATABASE_HOST: postgres
       REDIS_HOST: redis
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     command: npm run start:worker
 volumes:

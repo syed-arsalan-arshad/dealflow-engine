@@ -13,6 +13,7 @@ import { getQueueToken } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { BULK_QUEUE } from "../../src/infrastructure/queue/queue.constants";
 import { RedisHealthService } from "../../src/infrastructure/queue/redis-health.service";
+import { BulkTransitions1795478400000 } from "../../src/infrastructure/database/migrations/1795478400000-BulkTransitions";
 import { BulkSubmission1795392000000 } from "../../src/infrastructure/database/migrations/1795392000000-BulkSubmission";
 import { Foundation1795046400000 } from "../../src/infrastructure/database/migrations/1795046400000-Foundation";
 import { OpportunityFoundation1795132800000 } from "../../src/infrastructure/database/migrations/1795132800000-OpportunityFoundation";
@@ -111,11 +112,12 @@ describe("foundation with PostgreSQL and Redis", () => {
         BigintIdentities1795219200000,
         MigrationLedgerIdentity1795305600000,
         BulkSubmission1795392000000,
+        BulkTransitions1795478400000,
       ],
     });
     await db.initialize();
     try {
-      expect(await db.runMigrations({ transaction: "each" })).toHaveLength(4);
+      expect(await db.runMigrations({ transaction: "each" })).toHaveLength(5);
       expect(await db.runMigrations({ transaction: "each" })).toHaveLength(0);
       const rows = await db.query(
         "SELECT table_name, data_type, identity_generation FROM information_schema.columns WHERE table_schema='public' AND column_name='id' ORDER BY table_name",
