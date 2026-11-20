@@ -1,3 +1,4 @@
+import { BulkRecovery1795564800000 } from "../../src/infrastructure/database/migrations/1795564800000-BulkRecovery";
 import "reflect-metadata";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -62,6 +63,7 @@ describe("bulk job submission", () => {
       await new OpportunityFoundation1795132800000().up(runner);
       await new BigintIdentities1795219200000().up(runner);
       await new BulkSubmission1795392000000().up(runner);
+      await new BulkRecovery1795564800000().up(runner);
       await runner.commitTransaction();
     } catch (error) {
       await runner.rollbackTransaction();

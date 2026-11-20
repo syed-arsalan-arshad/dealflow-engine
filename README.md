@@ -1,6 +1,6 @@
 # Dealflow engine
 
-Phase 4 bulk submission and worker processing implemented. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. The progress endpoint, stale-job reconciliation, large dataset seeding and benchmarks are not implemented yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
+Phase 5 bulk processing, progress and recovery implemented. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. Workspace-level scheduling, large dataset seeding and performance benchmarks are not implemented yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ Tests run Jest with Node's experimental VM modules option to load NestJS's ESM p
 
 ## What comes later
 
-Later approved phases add progress reporting, stronger recovery, workspace-level scheduling and real measurements. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
+Later approved phases add workspace-level scheduling and real measurements. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
 
 ## Phase 2: opportunity APIs
 
@@ -94,12 +94,26 @@ Example response: `{"jobId":"1","status":"queued","totalItems":1}`. The job ID i
 
 All filters are optional: `stageId`, `ownerId`, `status`, `minValueMinor`, `maxValueMinor`, `createdFrom`, `createdTo`. Value and date bounds are inclusive; dates must be UTC ISO-8601 timestamps ending in `Z`. More than 50,000 matches returns 422 and rolls back the submission. Each job, its items, key and outbox event are committed together. The response waits for snapshot materialization but not for stage updates.
 
-**Current limitations:** there is no progress endpoint, stale-job reconciliation or recovery from Redis queue loss yet. The worker uses database transactions and checkpoints, but crash/restart recovery has not yet been proven with termination tests. No exactly-once delivery claim is made.
+**Current limitations:** workspace fairness, a distributed global cap and pacing are not yet implemented. Recovery depends on PostgreSQL and at least one enabled worker/reconciler becoming available. No exactly-once delivery claim is made.
 
 ## Phase 4: outbox publisher and worker
 
-The worker publishes due PostgreSQL outbox events to BullMQ and processes job items in transactions. A chunk locks the job, pending items and opportunities; applies version-matching moves; inserts transition history; and records outcomes atomically. Duplicate delivery is safe to retry. A matching version with the same target is `skipped_noop`; a version mismatch is `skipped_conflict`. Only items with a matching version and a different stage are moved. Failed queue attempts use exponential backoff (up to five attempts); after exhaustion the worker attempts to mark the job failed in PostgreSQL, leaving unprocessed items pending. If PostgreSQL is unavailable when that failure is recorded, the database status may remain nonterminal until future recovery work is implemented.
+The worker publishes due PostgreSQL outbox events to BullMQ and processes job items in transactions. A chunk locks the job, pending items and opportunities; applies version-matching moves; inserts transition history; and records outcomes atomically. Duplicate delivery is safe to retry. A matching version with the same target is `skipped_noop`; a version mismatch is `skipped_conflict`. Only items with a matching version and a different stage are moved. Failed queue attempts use exponential backoff (up to five attempts); after exhaustion the worker attempts to mark the job failed in PostgreSQL, leaving unprocessed items pending. If PostgreSQL is unavailable when a failure is recorded, the lease can expire and reconciliation can later redeliver unfinished work.
 
 Worker settings in `.env`: `BULK_CHUNK_SIZE` (default 200, max 1000), `BULK_WORKER_CONCURRENCY` (default 1, per worker process), `OUTBOX_POLL_INTERVAL_MS` (default 1000) and `BULK_PROCESSING_ENABLED` (default true). When false, the worker starts but does not publish or process jobs. This machine's `.env` sets it to false to preserve the existing Phase 3 test job. **Enabling it will also process previously queued jobs**, so inspect them before enabling. A worker concurrency setting does not enforce a global cross-process or per-workspace limit; those controls are planned for Phase 6.
 
-Verify worker behavior safely without touching local data using `npm run test:integration`: the worker tests use disposable PostgreSQL and Redis containers. Tests deliberately inject some failures, so error messages for those cases are expected. The publisher holds a database event lock while contacting Redis; publication retries are at-least-once. Redis loss after publication and durable recovery of stalled jobs need Phase 5 reconciliation.
+Verify worker behavior safely without touching local data using `npm run test:integration`: the worker tests use disposable PostgreSQL and Redis containers. Tests deliberately inject some failures, so error messages for those cases are expected. The publisher holds a database event lock while contacting Redis; publication retries are at-least-once. Phase 5 reconciliation can republish unfinished work after Redis loses queue state, once a worker/reconciler is available.
+
+## Phase 5: committed progress and recovery
+
+Poll a job with its workspace header:
+
+```sh
+curl 'http://localhost:13000/workspaces/1/bulk-stage-moves/1' -H 'X-Workspace-Id: 1'
+```
+
+The response includes `status`, `totalItems`, `applied`, `skippedConflict`, `skippedNoop`, `failed`, `pending`, `percentage`, timestamps, `lastHeartbeat`, `lastError`, and a lease with owner, generation, expiry and `expired`. Counts are derived from committed PostgreSQL item rows in one query. Percentage counts all terminal item outcomes; 100% means no items remain pending, not that every item was applied. An empty job is 100%. A failed job can have pending items and must not appear complete. A stale heartbeat or expired lease is a recovery signal, not proof the process is dead. A mismatched workspace returns 404.
+
+Each worker claims a per-job lease, increments its generation, and validates the owner and generation under the job row lock before processing each chunk. It renews the lease as part of each chunk transaction. A replacement cannot take over a locked chunk; an older worker cannot commit another chunk after a new generation takes over. Recovery scans nonterminal jobs with missing or expired leases and inserts new outbox delivery events, even if an earlier event was marked published. Each recovery event gets a distinct queue ID. `BULK_LEASE_MS` and `BULK_RECOVERY_INTERVAL_MS` default to 30000 ms. A newly accepted job first becomes eligible for reconciliation after 30 seconds; subsequent attempts use the configured interval. Poll timing and the publisher add delay.
+
+The integration suite kills an isolated worker after one committed chunk while another transaction is open, verifies rollback and resumes remaining work. It also clears and restarts an isolated test Redis before verifying redelivery, checks lease fencing, and verifies progress and workspace scoping. This is a small-data correctness test, not the 30,000/50,000 benchmark. Local processing remains disabled in this machine's `.env`; the saved job and its two opportunities will stay unchanged unless processing is deliberately enabled.

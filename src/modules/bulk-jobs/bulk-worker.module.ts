@@ -5,6 +5,8 @@ import { OutboxPublisherRepository } from "../../infrastructure/outbox/outbox-pu
 import { OutboxPublisherService } from "./publishers/outbox-publisher.service";
 import { BulkProcessingRepository } from "./repositories/bulk-processing.repository";
 import { BulkProcessorService } from "./processors/bulk-processor.service";
+import { BulkRecoveryService } from "./processors/bulk-recovery.service";
+import { BulkRecoveryRepository } from "./repositories/bulk-recovery.repository";
 import { WorkerRuntimeService } from "./processors/worker-runtime.service";
 @Module({
   imports: [BullModule.registerQueue({ name: BULK_QUEUE })],
@@ -14,6 +16,8 @@ import { WorkerRuntimeService } from "./processors/worker-runtime.service";
     BulkProcessingRepository,
     BulkProcessorService,
     WorkerRuntimeService,
+    BulkRecoveryService,
+    BulkRecoveryRepository,
   ],
 })
 export class BulkWorkerModule {}

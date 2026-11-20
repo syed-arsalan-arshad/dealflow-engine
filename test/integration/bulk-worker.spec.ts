@@ -1,3 +1,4 @@
+import { BulkRecovery1795564800000 } from "../../src/infrastructure/database/migrations/1795564800000-BulkRecovery";
 import "reflect-metadata";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
@@ -84,6 +85,7 @@ describe("bulk worker and outbox", () => {
       await new OpportunityFoundation1795132800000().up(runner);
       await new BigintIdentities1795219200000().up(runner);
       await new BulkSubmission1795392000000().up(runner);
+      await new BulkRecovery1795564800000().up(runner);
       await new BulkTransitions1795478400000().up(runner);
       await runner.commitTransaction();
     } catch (error) {
@@ -272,6 +274,19 @@ describe("bulk worker and outbox", () => {
       "SELECT opportunity_id,bulk_job_item_id FROM opportunity_transitions WHERE workspace_id=$1 AND opportunity_id=ANY($2::bigint[]) ORDER BY opportunity_id",
       [ws, [appliedA, appliedB, noop, conflict]],
     );
+    const progress = await request(app.getHttpServer())
+      .get(`/workspaces/${ws}/bulk-stage-moves/${job.jobId}`)
+      .set("X-Workspace-Id", ws)
+      .expect(200);
+    expect(progress.body).toMatchObject({
+      totalItems: 4,
+      applied: 2,
+      skippedNoop: 1,
+      skippedConflict: 1,
+      failed: 0,
+      pending: 0,
+      percentage: 100,
+    });
     expect(history).toHaveLength(2);
     expect(
       history.map((row: { opportunity_id: string }) => row.opportunity_id),
@@ -310,7 +325,7 @@ describe("bulk worker and outbox", () => {
       [ws, jobId, opportunity],
     );
     const spy = jest
-      .spyOn(workerModule.get(BulkProcessorService), "process")
+      .spyOn(workerModule.get(BulkProcessingRepository), "lockPending")
       .mockRejectedValueOnce(new Error("temporary failure"));
     try {
       await queue.add(
@@ -359,7 +374,7 @@ describe("bulk worker and outbox", () => {
       [ws, jobId, opportunity],
     );
     const spy = jest
-      .spyOn(workerModule.get(BulkProcessorService), "process")
+      .spyOn(workerModule.get(BulkProcessingRepository), "lockPending")
       .mockRejectedValueOnce(new Error("injected permanent failure"));
     try {
       await queue.add(
@@ -385,6 +400,15 @@ describe("bulk worker and outbox", () => {
         [ws, jobId],
       ),
     ).toEqual([{ status: "pending" }]);
+    const failedProgress = await request(app.getHttpServer())
+      .get(`/workspaces/${ws}/bulk-stage-moves/${jobId}`)
+      .set("X-Workspace-Id", ws)
+      .expect(200);
+    expect(failedProgress.body).toMatchObject({
+      status: "failed",
+      pending: 1,
+      percentage: 0,
+    });
     expect(
       await db.query(
         "SELECT stage_id,version FROM opportunities WHERE workspace_id=$1 AND id=$2",

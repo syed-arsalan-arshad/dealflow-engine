@@ -14,6 +14,8 @@ export interface Environment {
   BULK_WORKER_CONCURRENCY: number;
   OUTBOX_POLL_INTERVAL_MS: number;
   BULK_PROCESSING_ENABLED: boolean;
+  BULK_LEASE_MS: number;
+  BULK_RECOVERY_INTERVAL_MS: number;
 }
 
 export function validateEnvironment(
@@ -70,5 +72,11 @@ export function validateEnvironment(
       60000,
     ),
     BULK_PROCESSING_ENABLED: enabled === "true",
+    BULK_LEASE_MS: optionalInt("BULK_LEASE_MS", 30000, 3600000),
+    BULK_RECOVERY_INTERVAL_MS: optionalInt(
+      "BULK_RECOVERY_INTERVAL_MS",
+      30000,
+      3600000,
+    ),
   };
 }

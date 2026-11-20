@@ -17,8 +17,13 @@ import { BulkJobItemRepository } from "./repositories/bulk-job-item.repository";
 import { IdempotencyRepository } from "./repositories/idempotency.repository";
 import { hashBulkRequest, normalizeBulkRequest } from "./request-normalization";
 class ExistingKey extends Error {}
-function handle(job: BulkJobRow) {
-  return { jobId: job.id, status: job.status, totalItems: job.total_items };
+function handle(workspaceId: string, job: BulkJobRow) {
+  return {
+    jobId: job.id,
+    status: job.status,
+    totalItems: job.total_items,
+    progressUrl: `/workspaces/${workspaceId}/bulk-stage-moves/${job.id}`,
+  };
 }
 @Injectable()
 export class BulkJobsService {
@@ -47,7 +52,7 @@ export class BulkJobsService {
         throw new ConflictException(
           "Idempotency-Key was already used with a different request",
         );
-      return handle(prior);
+      return handle(workspaceId, prior);
     }
     try {
       return await this.db.transaction(async (manager) => {
@@ -89,7 +94,7 @@ export class BulkJobsService {
           manager,
         );
         await this.outbox.create(workspaceId, job.id, manager);
-        return handle(result);
+        return handle(workspaceId, result);
       });
     } catch (error) {
       if (!(error instanceof ExistingKey)) throw error;
@@ -103,7 +108,7 @@ export class BulkJobsService {
         throw new ConflictException(
           "Idempotency-Key was already used with a different request",
         );
-      return handle(existing);
+      return handle(workspaceId, existing);
     }
   }
 }
