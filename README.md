@@ -1,6 +1,6 @@
 # Dealflow engine
 
-Phase 5 bulk processing, progress and recovery implemented. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. Workspace-level scheduling, large dataset seeding and performance benchmarks are not implemented yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
+Phase 6 bulk processing, progress, recovery and resource controls implemented. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. Large dataset seeding and performance benchmarks are not implemented yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ Tests run Jest with Node's experimental VM modules option to load NestJS's ESM p
 
 ## What comes later
 
-Later approved phases add workspace-level scheduling and real measurements. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
+Later approved phases add large-scale seeding, real measurements and final hardening. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
 
 ## Phase 2: opportunity APIs
 
@@ -94,13 +94,13 @@ Example response: `{"jobId":"1","status":"queued","totalItems":1}`. The job ID i
 
 All filters are optional: `stageId`, `ownerId`, `status`, `minValueMinor`, `maxValueMinor`, `createdFrom`, `createdTo`. Value and date bounds are inclusive; dates must be UTC ISO-8601 timestamps ending in `Z`. More than 50,000 matches returns 422 and rolls back the submission. Each job, its items, key and outbox event are committed together. The response waits for snapshot materialization but not for stage updates.
 
-**Current limitations:** workspace fairness, a distributed global cap and pacing are not yet implemented. Recovery depends on PostgreSQL and at least one enabled worker/reconciler becoming available. No exactly-once delivery claim is made.
+**Current limitations:** recovery depends on PostgreSQL and at least one enabled worker/reconciler becoming available. Shared PostgreSQL and hardware still allow tenants to affect each other; latency and throughput must be measured. No exactly-once delivery claim is made.
 
 ## Phase 4: outbox publisher and worker
 
 The worker publishes due PostgreSQL outbox events to BullMQ and processes job items in transactions. A chunk locks the job, pending items and opportunities; applies version-matching moves; inserts transition history; and records outcomes atomically. Duplicate delivery is safe to retry. A matching version with the same target is `skipped_noop`; a version mismatch is `skipped_conflict`. Only items with a matching version and a different stage are moved. Failed queue attempts use exponential backoff (up to five attempts); after exhaustion the worker attempts to mark the job failed in PostgreSQL, leaving unprocessed items pending. If PostgreSQL is unavailable when a failure is recorded, the lease can expire and reconciliation can later redeliver unfinished work.
 
-Worker settings in `.env`: `BULK_CHUNK_SIZE` (default 200, max 1000), `BULK_WORKER_CONCURRENCY` (default 1, per worker process), `OUTBOX_POLL_INTERVAL_MS` (default 1000) and `BULK_PROCESSING_ENABLED` (default true). When false, the worker starts but does not publish or process jobs. This machine's `.env` sets it to false to preserve the existing Phase 3 test job. **Enabling it will also process previously queued jobs**, so inspect them before enabling. A worker concurrency setting does not enforce a global cross-process or per-workspace limit; those controls are planned for Phase 6.
+Worker settings in `.env`: `BULK_CHUNK_SIZE` (default 200, max 1000), `BULK_WORKER_CONCURRENCY` (default 1, per worker process), `OUTBOX_POLL_INTERVAL_MS` (default 1000) and `BULK_PROCESSING_ENABLED` (default true). When false, the worker starts but does not publish or process jobs. This machine's `.env` sets it to false to preserve the existing Phase 3 test job. **Enabling it will also process previously queued jobs**, so inspect them before enabling. The worker concurrency setting is per process; the database separately enforces the global and per-workspace admission limits described below.
 
 Verify worker behavior safely without touching local data using `npm run test:integration`: the worker tests use disposable PostgreSQL and Redis containers. Tests deliberately inject some failures, so error messages for those cases are expected. The publisher holds a database event lock while contacting Redis; publication retries are at-least-once. Phase 5 reconciliation can republish unfinished work after Redis loses queue state, once a worker/reconciler is available.
 
@@ -117,3 +117,20 @@ The response includes `status`, `totalItems`, `applied`, `skippedConflict`, `ski
 Each worker claims a per-job lease, increments its generation, and validates the owner and generation under the job row lock before processing each chunk. It renews the lease as part of each chunk transaction. A replacement cannot take over a locked chunk; an older worker cannot commit another chunk after a new generation takes over. Recovery scans nonterminal jobs with missing or expired leases and inserts new outbox delivery events, even if an earlier event was marked published. Each recovery event gets a distinct queue ID. `BULK_LEASE_MS` and `BULK_RECOVERY_INTERVAL_MS` default to 30000 ms. A newly accepted job first becomes eligible for reconciliation after 30 seconds; subsequent attempts use the configured interval. Poll timing and the publisher add delay.
 
 The integration suite kills an isolated worker after one committed chunk while another transaction is open, verifies rollback and resumes remaining work. It also clears and restarts an isolated test Redis before verifying redelivery, checks lease fencing, and verifies progress and workspace scoping. This is a small-data correctness test, not the 30,000/50,000 benchmark. Local processing remains disabled in this machine's `.env`; the saved job and its two opportunities will stay unchanged unless processing is deliberately enabled.
+
+## Phase 6: workspace isolation and pacing
+
+A short PostgreSQL transaction uses an advisory lock to serialize admission checks across worker processes. It clears only expired leases whose job rows are not locked, then checks that the workspace has no other active lease and that the shared `bulk_concurrency_policy.max_active` limit has capacity. A partial unique index independently prevents two non-null job leases in one workspace. The default database-wide limit is **2**, while `BULK_WORKER_CONCURRENCY` is a separate per-process limit (default 1). All worker replicas must use this same PostgreSQL database and current admission code.
+
+Each delivery processes at most one chunk and, if work remains, atomically checkpoints the items and releases its lease with status `queued`. BullMQ delays that delivery by `BULK_CHUNK_PACE_MS` (default 25 ms, 0–5000). When admission is busy, it delays by `BULK_RESOURCE_RETRY_MS` (default 100 ms), so a waiting job does not hold a worker slot. The next turn may be another workspace; this is cooperative fairness, not a strict round-robin or latency guarantee. Job status can alternate between `queued` and `running` between chunks; `startedAt` remains set. Reconciliation can redeliver if a process crashes between checkpoint and queue delay.
+
+An administrator can inspect or change the shared cap (1–20) in PostgreSQL:
+
+```sh
+docker compose -p dealflow-phase1 exec postgres psql -U dealflow -d dealflow -c 'SELECT max_active FROM bulk_concurrency_policy WHERE singleton=true'
+# To change the cap, deliberately run an UPDATE against the intended database.
+```
+
+Lowering the cap does not interrupt existing chunks; the new cap controls subsequent admissions after active work drains. Separate API and worker pools limit connections per process, but replicas multiply their connection counts. Shared CPU, disk, database locks, connection pools and a large backlog can still affect interactive requests; no zero-impact or strict fairness guarantee is claimed. Phase 7 will measure same-workspace and cross-workspace p95/p99 and throughput.
+
+Before upgrading a deployment with old workers, stop/drain them and allow their leases to expire. The migration clears expired leases and adds the unique workspace index; it fails safely if multiple unexpired leases for one workspace still exist. The local `.env` continues to disable processing to preserve the prior test job.

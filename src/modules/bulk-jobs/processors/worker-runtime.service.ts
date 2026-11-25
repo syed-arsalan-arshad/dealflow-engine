@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Job, UnrecoverableError, Worker } from "bullmq";
+import { DelayedError, Job, UnrecoverableError, Worker } from "bullmq";
 import { Environment } from "../../../config/environment";
 import { BULK_QUEUE } from "../../../infrastructure/queue/queue.constants";
 import { isBigintId } from "../../../common/bigint-id";
@@ -36,14 +36,23 @@ export class WorkerRuntimeService
     }
     this.worker = new Worker<Delivery>(
       BULK_QUEUE,
-      async (job: Job<Delivery>) => {
+      async (job: Job<Delivery>, token?: string) => {
         if (!isBigintId(job.data?.workspaceId) || !isBigintId(job.data?.jobId))
           throw new UnrecoverableError("Invalid queue job identifiers");
-        await this.processor.process(
+        const outcome = await this.processor.process(
           job.data.workspaceId,
           job.data.jobId,
           job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+          true,
         );
+        if (outcome !== "done") {
+          const delay =
+            outcome === "busy"
+              ? this.config.get("BULK_RESOURCE_RETRY_MS", { infer: true })
+              : this.config.get("BULK_CHUNK_PACE_MS", { infer: true });
+          await job.moveToDelayed(Date.now() + delay, token);
+          throw new DelayedError();
+        }
       },
       {
         connection: {

@@ -1,3 +1,4 @@
+import { BulkIsolation1795651200000 } from "../../src/infrastructure/database/migrations/1795651200000-BulkIsolation";
 import { BulkRecovery1795564800000 } from "../../src/infrastructure/database/migrations/1795564800000-BulkRecovery";
 import "reflect-metadata";
 import { INestApplication } from "@nestjs/common";
@@ -115,16 +116,17 @@ describe("foundation with PostgreSQL and Redis", () => {
         BulkSubmission1795392000000,
         BulkTransitions1795478400000,
         BulkRecovery1795564800000,
+        BulkIsolation1795651200000,
       ],
     });
     await db.initialize();
     try {
-      expect(await db.runMigrations({ transaction: "each" })).toHaveLength(6);
+      expect(await db.runMigrations({ transaction: "each" })).toHaveLength(7);
       expect(await db.runMigrations({ transaction: "each" })).toHaveLength(0);
       const rows = await db.query(
         "SELECT table_name, data_type, identity_generation FROM information_schema.columns WHERE table_schema='public' AND column_name='id' ORDER BY table_name",
       );
-      expect(rows).toHaveLength(9);
+      expect(rows).toHaveLength(10);
       for (const row of rows as {
         data_type: string;
         identity_generation: string;

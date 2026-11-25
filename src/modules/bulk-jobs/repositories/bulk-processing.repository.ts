@@ -53,18 +53,72 @@ export class BulkProcessingRepository {
     owner: string,
     leaseMs: number,
   ): Promise<string | undefined> {
-    const rows: { lease_generation: string }[] = await this.db.query(
-      `WITH claimed AS (
-      UPDATE bulk_jobs SET status='running',started_at=COALESCE(started_at,now()),lease_owner=$3,
-        lease_generation=lease_generation+1,last_heartbeat_at=clock_timestamp(),last_error=NULL,
-        lease_expires_at=clock_timestamp()+($4::integer * interval '1 millisecond')
-      WHERE workspace_id=$1 AND id=$2 AND status IN ('queued','running')
-        AND (lease_owner IS NULL OR lease_expires_at <= clock_timestamp())
-      RETURNING lease_generation
-    ) SELECT lease_generation FROM claimed`,
-      [workspaceId, jobId, owner, leaseMs],
+    return this.db.transaction(async (manager) => {
+      // All lease admissions share this transaction-scoped lock; no network call happens while held.
+      const gate: { locked: boolean }[] = await manager.query(
+        "SELECT pg_try_advisory_xact_lock(641752,6) AS locked",
+      );
+      if (!gate[0].locked) return "busy";
+      // Never clear a lease if its chunk still holds the job row lock.
+      await manager.query(`WITH expired AS (
+        SELECT id FROM bulk_jobs WHERE lease_owner IS NOT NULL AND lease_expires_at <= clock_timestamp()
+          AND status IN ('queued','running') ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100
+      ) UPDATE bulk_jobs j SET lease_owner=NULL,lease_expires_at=NULL,status='queued' FROM expired e WHERE j.id=e.id`);
+      const target: { status: string; lease_owner: string | null }[] =
+        await manager.query(
+          "SELECT status,lease_owner FROM bulk_jobs WHERE workspace_id=$1 AND id=$2 FOR UPDATE SKIP LOCKED",
+          [workspaceId, jobId],
+        );
+      if (!target.length) {
+        const existing: { status: string }[] = await manager.query(
+          "SELECT status FROM bulk_jobs WHERE workspace_id=$1 AND id=$2",
+          [workspaceId, jobId],
+        );
+        return existing.length &&
+          ["queued", "running"].includes(existing[0].status)
+          ? "busy"
+          : undefined;
+      }
+      if (!["queued", "running"].includes(target[0].status)) return undefined;
+      if (target[0].lease_owner) return "busy";
+      const workspace: { busy: boolean }[] = await manager.query(
+        "SELECT EXISTS(SELECT 1 FROM bulk_jobs WHERE workspace_id=$1 AND lease_owner IS NOT NULL) AS busy",
+        [workspaceId],
+      );
+      if (workspace[0].busy) return "busy";
+      const capacity: { active: number; maximum: number }[] =
+        await manager.query(
+          "SELECT (SELECT count(*)::int FROM bulk_jobs WHERE lease_owner IS NOT NULL) AS active, max_active AS maximum FROM bulk_concurrency_policy WHERE singleton=true",
+        );
+      if (!capacity.length) throw new Error("Bulk concurrency policy missing");
+      if (capacity[0].active >= capacity[0].maximum) return "busy";
+      const rows: { lease_generation: string }[] = await manager.query(
+        `WITH claimed AS (
+        UPDATE bulk_jobs SET status='running',started_at=COALESCE(started_at,now()),lease_owner=$3,
+          lease_generation=lease_generation+1,last_heartbeat_at=clock_timestamp(),last_error=NULL,
+          lease_expires_at=clock_timestamp()+($4::integer * interval '1 millisecond')
+        WHERE workspace_id=$1 AND id=$2 AND status IN ('queued','running') AND lease_owner IS NULL RETURNING lease_generation
+      ) SELECT lease_generation FROM claimed`,
+        [workspaceId, jobId, owner, leaseMs],
+      );
+      return rows[0]?.lease_generation ?? "busy";
+    });
+  }
+  async yieldLease(
+    workspaceId: string,
+    jobId: string,
+    owner: string,
+    generation: string,
+    recoveryMs: number,
+    manager: EntityManager,
+  ): Promise<void> {
+    const rows: { id: string }[] = await manager.query(
+      `WITH yielded AS (UPDATE bulk_jobs SET status='queued',lease_owner=NULL,lease_expires_at=NULL,
+      next_recovery_at=clock_timestamp()+($5::integer * interval '1 millisecond')
+      WHERE workspace_id=$1 AND id=$2 AND lease_owner=$3 AND lease_generation=$4 AND status='running' RETURNING id) SELECT id FROM yielded`,
+      [workspaceId, jobId, owner, generation, recoveryMs],
     );
-    return rows[0]?.lease_generation;
+    if (rows.length !== 1) throw new Error("Lease lost while yielding chunk");
   }
   async heartbeat(
     workspaceId: string,
@@ -89,7 +143,7 @@ export class BulkProcessingRepository {
   ): Promise<void> {
     await this.db.query(
       `UPDATE bulk_jobs SET lease_owner=NULL,lease_expires_at=NULL,last_error=$6,
-      status=CASE WHEN $5::boolean THEN 'failed' ELSE status END,
+      status=CASE WHEN $5::boolean THEN 'failed' ELSE 'queued' END,
       completed_at=CASE WHEN $5::boolean THEN clock_timestamp() ELSE NULL END
       WHERE workspace_id=$1 AND id=$2 AND lease_owner=$3 AND lease_generation=$4 AND status='running'`,
       [

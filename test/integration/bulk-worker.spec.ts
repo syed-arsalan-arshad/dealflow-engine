@@ -1,3 +1,4 @@
+import { BulkIsolation1795651200000 } from "../../src/infrastructure/database/migrations/1795651200000-BulkIsolation";
 import { BulkRecovery1795564800000 } from "../../src/infrastructure/database/migrations/1795564800000-BulkRecovery";
 import "reflect-metadata";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
@@ -86,6 +87,7 @@ describe("bulk worker and outbox", () => {
       await new BigintIdentities1795219200000().up(runner);
       await new BulkSubmission1795392000000().up(runner);
       await new BulkRecovery1795564800000().up(runner);
+      await new BulkIsolation1795651200000().up(runner);
       await new BulkTransitions1795478400000().up(runner);
       await runner.commitTransaction();
     } catch (error) {

@@ -1,3 +1,4 @@
+import { BulkIsolation1795651200000 } from "../../src/infrastructure/database/migrations/1795651200000-BulkIsolation";
 import "reflect-metadata";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -87,6 +88,7 @@ describe("worker crash and Redis recovery", () => {
       await new BulkSubmission1795392000000().up(runner);
       await new BulkTransitions1795478400000().up(runner);
       await new BulkRecovery1795564800000().up(runner);
+      await new BulkIsolation1795651200000().up(runner);
       await runner.commitTransaction();
     } catch (error) {
       await runner.rollbackTransaction();

@@ -19,7 +19,8 @@ export class BulkProcessorService {
     workspaceId: string,
     jobId: string,
     finalAttempt = false,
-  ): Promise<void> {
+    oneChunk = false,
+  ): Promise<"done" | "busy" | "yield"> {
     const owner = randomBytes(16).toString("hex");
     const leaseMs = this.config.get("BULK_LEASE_MS", { infer: true });
     const generation = await this.repo.claimLease(
@@ -28,7 +29,8 @@ export class BulkProcessorService {
       owner,
       leaseMs,
     );
-    if (!generation) return;
+    if (!generation) return "done";
+    if (generation === "busy") return "busy";
     let finished = false;
     try {
       while (!finished) {
@@ -102,9 +104,25 @@ export class BulkProcessorService {
             leaseMs,
             manager,
           );
-          return this.repo.finishIfDone(workspaceId, jobId, manager);
+          const complete = await this.repo.finishIfDone(
+            workspaceId,
+            jobId,
+            manager,
+          );
+          if (!complete && oneChunk)
+            await this.repo.yieldLease(
+              workspaceId,
+              jobId,
+              owner,
+              generation,
+              this.config.get("BULK_RECOVERY_INTERVAL_MS", { infer: true }),
+              manager,
+            );
+          return complete;
         });
+        if (!finished && oneChunk) return "yield";
       }
+      return "done";
     } catch (error) {
       try {
         await this.repo.failAttempt(

@@ -16,6 +16,8 @@ export interface Environment {
   BULK_PROCESSING_ENABLED: boolean;
   BULK_LEASE_MS: number;
   BULK_RECOVERY_INTERVAL_MS: number;
+  BULK_CHUNK_PACE_MS: number;
+  BULK_RESOURCE_RETRY_MS: number;
 }
 
 export function validateEnvironment(
@@ -46,6 +48,14 @@ export function validateEnvironment(
   const nodeEnv = required("NODE_ENV");
   const optionalInt = (key: string, fallback: number, max: number): number =>
     input[key] === undefined ? fallback : integer(key, max);
+  const pace = input.BULK_CHUNK_PACE_MS ?? "25";
+  if (
+    (typeof pace !== "string" && typeof pace !== "number") ||
+    !/^[0-9]+$/.test(String(pace)) ||
+    !Number.isSafeInteger(Number(pace)) ||
+    Number(pace) > 5000
+  )
+    throw new Error("BULK_CHUNK_PACE_MS must be an integer between 0 and 5000");
   const enabled = input.BULK_PROCESSING_ENABLED ?? "true";
   if (enabled !== "true" && enabled !== "false")
     throw new Error("BULK_PROCESSING_ENABLED must be true or false");
@@ -72,6 +82,8 @@ export function validateEnvironment(
       60000,
     ),
     BULK_PROCESSING_ENABLED: enabled === "true",
+    BULK_CHUNK_PACE_MS: Number(pace),
+    BULK_RESOURCE_RETRY_MS: optionalInt("BULK_RESOURCE_RETRY_MS", 100, 60000),
     BULK_LEASE_MS: optionalInt("BULK_LEASE_MS", 30000, 3600000),
     BULK_RECOVERY_INTERVAL_MS: optionalInt(
       "BULK_RECOVERY_INTERVAL_MS",

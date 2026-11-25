@@ -72,6 +72,10 @@ function configToEnvironment(
     BULK_PROCESSING_ENABLED: config.get("BULK_PROCESSING_ENABLED", {
       infer: true,
     }),
+    BULK_CHUNK_PACE_MS: config.get("BULK_CHUNK_PACE_MS", { infer: true }),
+    BULK_RESOURCE_RETRY_MS: config.get("BULK_RESOURCE_RETRY_MS", {
+      infer: true,
+    }),
     BULK_LEASE_MS: config.get("BULK_LEASE_MS", { infer: true }),
     BULK_RECOVERY_INTERVAL_MS: config.get("BULK_RECOVERY_INTERVAL_MS", {
       infer: true,

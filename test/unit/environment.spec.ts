@@ -40,6 +40,8 @@ describe("environment validation", () => {
     ["BULK_PROCESSING_ENABLED", "yes"],
     ["BULK_LEASE_MS", "0"],
     ["BULK_RECOVERY_INTERVAL_MS", "0"],
+    ["BULK_CHUNK_PACE_MS", "-1"],
+    ["BULK_RESOURCE_RETRY_MS", "0"],
   ])("rejects invalid %s", (key, value) => {
     expect(() => validateEnvironment({ ...valid, [key]: value })).toThrow(key);
   });
