@@ -6,10 +6,20 @@ Phase 7 includes bulk processing, recovery, resource controls, isolated large-sc
 
 Node.js 24.15 or newer in the 24.x line, npm, and Docker with Compose and a running container engine. Do not point these commands at production data.
 
+## One-command clean verification
+
+With Node.js 24, npm, Docker Compose and a running Docker engine installed, run:
+
+```sh
+npm run verify:clean
+```
+
+The command copies the application into a temporary directory, builds a fresh isolated Compose project without publishing host ports, runs migrations, seeds a small workspace, exercises the API and worker, and runs the unit and real-container integration tests, lint and build. It installs dependencies in that temporary copy and needs access to package registries and Docker images. It removes only its own temporary Compose project, volumes and files when it exits. Existing local databases and `.env` are not used. The command expects a recent Docker Compose supporting `!reset` and `--wait`; Testcontainers needs access to the Docker socket.
+
 ## Local startup
 
 ```sh
-cp .env.example .env
+test -f .env || cp .env.example .env
 npm ci
 npm run build
 docker compose up --build
@@ -41,18 +51,20 @@ npm run lint
 npm run format:check
 ```
 
-Tests run Jest with Node's experimental VM modules option to load NestJS's ESM packages. A full one-command clean-machine verification that starts services, seeds data and runs tests is a later deliverable. The container integration suite and Compose startup, service communication, and baseline migration have now passed locally.
+Tests run Jest with Node's experimental VM modules option to load NestJS's ESM packages. The clean verification command above covers startup, a small seed and the test suite in a separate temporary environment.
+
+At the final review on November 28, 2026, `npm audit --omit=dev` reported no known production dependency vulnerabilities; the full audit reported 23 moderate findings in development/test dependency chains. Audit results change as advisories and packages change. Suggested major-version changes require compatibility testing; they have not been applied automatically.
 
 ## What comes later
 
-Final hardening and a clean-machine verification workflow remain. See `DESIGN.md` for the architecture and [BENCHMARKS.md](BENCHMARKS.md) for the measured results, limitations and isolated reproduction instructions.
+See `DESIGN.md` for the architecture and [BENCHMARKS.md](BENCHMARKS.md) for the measured results, limitations and isolated reproduction instructions.
 
 ## Phase 2: opportunity APIs
 
 The migration creates workspace, stage, opportunity and transition tables. There are deliberately no public workspace or stage management endpoints. After Compose starts, load the small development fixture:
 
 ```sh
-docker compose -p dealflow-phase1 exec -T postgres psql -U dealflow -d dealflow < scripts/seed-foundation.sql
+docker compose exec -T postgres psql -U dealflow -d dealflow < scripts/seed-foundation.sql
 ```
 
 The command prints the workspace and stage IDs. They are assigned by PostgreSQL and may differ between databases. In a fresh database they will normally be workspace `1`, New stage `1`, and Qualified stage `2`; verify the printed IDs before using the examples. IDs in URLs and the header are decimal strings, and JSON ID fields must be strings to preserve the full BIGINT range. Set the base URL according to your configured host port; this machine uses `http://localhost:13000`.
@@ -131,6 +143,6 @@ docker compose -p dealflow-phase1 exec postgres psql -U dealflow -d dealflow -c 
 # To change the cap, deliberately run an UPDATE against the intended database.
 ```
 
-Lowering the cap does not interrupt existing chunks; the new cap controls subsequent admissions after active work drains. Separate API and worker pools limit connections per process, but replicas multiply their connection counts. Shared CPU, disk, database locks, connection pools and a large backlog can still affect interactive requests; no zero-impact or strict fairness guarantee is claimed. Phase 7 will measure same-workspace and cross-workspace p95/p99 and throughput.
+Lowering the cap does not interrupt existing chunks; the new cap controls subsequent admissions after active work drains. Separate API and worker pools limit connections per process, but replicas multiply their connection counts. Shared CPU, disk, database locks, connection pools and a large backlog can still affect interactive requests; no zero-impact or strict fairness guarantee is claimed. See `BENCHMARKS.md` for the measured same-workspace and cross-workspace p95/p99 and throughput, including limitations.
 
 Before upgrading a deployment with old workers, stop/drain them and allow their leases to expire. The migration clears expired leases and adds the unique workspace index; it fails safely if multiple unexpired leases for one workspace still exist. The local `.env` continues to disable processing to preserve the prior test job.
