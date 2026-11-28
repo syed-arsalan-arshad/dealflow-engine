@@ -30,7 +30,7 @@ The snapshot records each opportunity's version. Manual and bulk moves lock the 
 
 A PostgreSQL advisory transaction lock serializes worker admission. A shared policy limits active job leases across worker processes, and a partial unique index allows at most one active lease per workspace. Expired leases are only cleared if their job row can be locked; busy deliveries are delayed rather than occupying a worker. Each nonterminal chunk releases its lease and delays its next turn, letting other jobs run. API and worker pools are separately bounded. These controls provide best-effort fairness, not strict round-robin or guaranteed zero interference: CPU, disk, database locks and connections remain shared. Multiple replicas must use the same admission code and database for the global cap to hold.
 
-`(workspace_id, stage_id, id)` supports tenant-scoped keyset listing. The benchmark's owner-filter snapshot used a parallel sequential scan and sort; a dedicated owner index might help some distributions but would also cost storage and writes. Query plans, including a pending-item plan collected after completion when no items remained, are recorded in `benchmarks/phase7-results.json`; that empty result is not a loaded-queue performance claim.
+`(workspace_id, stage_id, id)` supports tenant-scoped keyset listing. The benchmark's owner-filter snapshot used a parallel sequential scan and sort; a dedicated owner index might help some distributions but would also cost storage and writes. Query plans, including a pending-item plan collected after completion when no items remained, are recorded in `benchmarks/bulk-move-results.json`; that empty result is not a loaded-queue performance claim.
 
 ## Scale, limitations and next steps
 

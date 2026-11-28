@@ -1,6 +1,6 @@
-# Phase 7 benchmark
+# Benchmarks
 
-These are measurements from one local run on November 28, 2026, not a production capacity guarantee. The recorded summaries and query plans are in `benchmarks/phase7-results.json`; individual request samples were not retained. The environment details and empty-pending query plan were captured immediately after the measured run and are marked accordingly in the result file.
+These are measurements from one local run on November 28, 2026, not a production capacity guarantee. The recorded summaries and query plans are in `benchmarks/bulk-move-results.json`; individual request samples were not retained. The environment details and empty-pending query plan were captured immediately after the measured run and are marked accordingly in the result file.
 
 ## Environment and dataset
 

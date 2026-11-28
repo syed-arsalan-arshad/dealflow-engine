@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** Upgrade the Phase 2 UUID schema without discarding its rows or relationships. */
+/** Upgrade the previous UUID schema without discarding its rows or relationships. */
 export class BigintIdentities1795219200000 implements MigrationInterface {
   async up(q: QueryRunner): Promise<void> {
     await q.query(

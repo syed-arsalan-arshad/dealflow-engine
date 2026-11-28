@@ -15,7 +15,7 @@ import { collectMetadata } from "./benchmark-metadata.mjs";
 requireIsolated();
 await verifyBenchmarkProject();
 const resultsPath =
-  process.env.BENCH_RESULTS ?? "benchmarks/phase7-results.json";
+  process.env.BENCH_RESULTS ?? "benchmarks/bulk-move-results.json";
 await requireUnusedFile(resultsPath);
 const base = process.env.BENCH_API_URL ?? "http://127.0.0.1:23000";
 const url = new URL(base);
