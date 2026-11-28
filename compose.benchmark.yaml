@@ -1,0 +1,25 @@
+# Use only with an isolated Compose project and a generated benchmark env file.
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: dealflow_benchmark
+      POSTGRES_PASSWORD: ${BENCH_DB_PASSWORD:?Set BENCH_DB_PASSWORD in the benchmark env file}
+  migrate:
+    environment:
+      DATABASE_NAME: dealflow_benchmark
+      DATABASE_PASSWORD: ${BENCH_DB_PASSWORD:?Set BENCH_DB_PASSWORD in the benchmark env file}
+  api:
+    environment:
+      DATABASE_NAME: dealflow_benchmark
+      DATABASE_PASSWORD: ${BENCH_DB_PASSWORD:?Set BENCH_DB_PASSWORD in the benchmark env file}
+  worker:
+    environment:
+      DATABASE_NAME: dealflow_benchmark
+      DATABASE_PASSWORD: ${BENCH_DB_PASSWORD:?Set BENCH_DB_PASSWORD in the benchmark env file}
+      BULK_PROCESSING_ENABLED: "true"
+      BULK_CHUNK_SIZE: "200"
+      BULK_WORKER_CONCURRENCY: "1"
+      BULK_CHUNK_PACE_MS: "25"
+      BULK_RESOURCE_RETRY_MS: "100"
+      BULK_LEASE_MS: "30000"
+      BULK_RECOVERY_INTERVAL_MS: "30000"

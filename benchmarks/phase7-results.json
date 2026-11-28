@@ -1,0 +1,577 @@
+{
+  "startedAt": "2026-11-28T10:00:11.868Z",
+  "method": {
+    "loadConcurrencyPerWorkspace": 2,
+    "delayBetweenRequestsMs": 100,
+    "progressPollingMs": 300,
+    "baselineSeconds": 10,
+    "chunkSize": 200,
+    "chunkPaceMs": 25,
+    "workerConcurrency": 1,
+    "apiPoolSize": 10,
+    "workerPoolSize": 5,
+    "globalActiveLimit": 2,
+    "jobLeaseMs": 30000,
+    "recoveryIntervalMs": 30000
+  },
+  "seed": {
+    "largeWorkspaceId": "1",
+    "smallWorkspaceIds": ["2", "3", "4", "5", "6"],
+    "sourceStageId": "1",
+    "destinationStageId": "67",
+    "smallStageId": "2",
+    "largeCount": 500000,
+    "smallCountEach": 3000,
+    "stageDistribution": [
+      {
+        "position": 0,
+        "count": 240000
+      },
+      {
+        "position": 1,
+        "count": 60000
+      },
+      {
+        "position": 2,
+        "count": 44000
+      },
+      {
+        "position": 3,
+        "count": 36000
+      },
+      {
+        "position": 4,
+        "count": 28000
+      },
+      {
+        "position": 5,
+        "count": 24000
+      },
+      {
+        "position": 6,
+        "count": 20000
+      },
+      {
+        "position": 7,
+        "count": 16000
+      },
+      {
+        "position": 8,
+        "count": 12000
+      },
+      {
+        "position": 9,
+        "count": 8000
+      },
+      {
+        "position": 10,
+        "count": 8000
+      },
+      {
+        "position": 11,
+        "count": 4000
+      }
+    ],
+    "createdRange": {
+      "oldest": "2025-05-30T00:00:00.000Z",
+      "newest": "2026-11-28T00:00:00.000Z"
+    },
+    "cohorts": [
+      {
+        "owner_id": "bench-normal",
+        "n": 50000
+      },
+      {
+        "owner_id": "bench-recovery",
+        "n": 50000
+      }
+    ],
+    "seedSeconds": 4.44462925
+  },
+  "database": {
+    "version": "17.12 (Debian 17.12-1.pgdg13+1)",
+    "settings": [
+      {
+        "name": "fsync",
+        "setting": "on",
+        "unit": null
+      },
+      {
+        "name": "maintenance_work_mem",
+        "setting": "65536",
+        "unit": "kB"
+      },
+      {
+        "name": "max_connections",
+        "setting": "100",
+        "unit": null
+      },
+      {
+        "name": "max_wal_size",
+        "setting": "1024",
+        "unit": "MB"
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "16384",
+        "unit": "8kB"
+      },
+      {
+        "name": "synchronous_commit",
+        "setting": "on",
+        "unit": null
+      },
+      {
+        "name": "work_mem",
+        "setting": "4096",
+        "unit": "kB"
+      }
+    ],
+    "globalActiveLimit": 2
+  },
+  "snapshotSelectionPlan": {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 13230.06,
+      "Total Cost": 17984.56,
+      "Plan Rows": 40750,
+      "Plan Width": 16,
+      "Actual Startup Time": 22.881,
+      "Actual Total Time": 33.787,
+      "Actual Rows": 50000,
+      "Actual Loops": 1,
+      "Shared Hit Blocks": 7627,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0,
+      "Plans": [
+        {
+          "Node Type": "Gather Merge",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 13230.06,
+          "Total Cost": 17984.56,
+          "Plan Rows": 40750,
+          "Plan Width": 16,
+          "Actual Startup Time": 22.88,
+          "Actual Total Time": 30.131,
+          "Actual Rows": 50000,
+          "Actual Loops": 1,
+          "Workers Planned": 2,
+          "Workers Launched": 2,
+          "Shared Hit Blocks": 7627,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 12230.04,
+              "Total Cost": 12280.98,
+              "Plan Rows": 20375,
+              "Plan Width": 16,
+              "Actual Startup Time": 20.241,
+              "Actual Total Time": 20.963,
+              "Actual Rows": 16667,
+              "Actual Loops": 3,
+              "Sort Key": ["id"],
+              "Sort Method": "quicksort",
+              "Sort Space Used": 1604,
+              "Sort Space Type": "Memory",
+              "Shared Hit Blocks": 7627,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Workers": [
+                {
+                  "Worker Number": 0,
+                  "Sort Method": "quicksort",
+                  "Sort Space Used": 933,
+                  "Sort Space Type": "Memory"
+                },
+                {
+                  "Worker Number": 1,
+                  "Sort Method": "quicksort",
+                  "Sort Space Used": 953,
+                  "Sort Space Type": "Memory"
+                }
+              ],
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": true,
+                  "Async Capable": false,
+                  "Relation Name": "opportunities",
+                  "Alias": "opportunities",
+                  "Startup Cost": 0,
+                  "Total Cost": 10771.75,
+                  "Plan Rows": 20375,
+                  "Plan Width": 16,
+                  "Actual Startup Time": 0.016,
+                  "Actual Total Time": 17.691,
+                  "Actual Rows": 16667,
+                  "Actual Loops": 3,
+                  "Filter": "((workspace_id = '1'::bigint) AND ((owner_id)::text = 'bench-normal'::text))",
+                  "Rows Removed by Filter": 155000,
+                  "Shared Hit Blocks": 7553,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Workers": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Planning": {
+      "Shared Hit Blocks": 72,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning Time": 0.152,
+    "Triggers": [],
+    "Execution Time": 35.902
+  },
+  "baseline": {
+    "same": {
+      "count": 184,
+      "errors": 0,
+      "p50Ms": 7.474374999999782,
+      "p95Ms": 13.595999999999549,
+      "p99Ms": 19.493375000000015,
+      "maxMs": 19.670749999999316
+    },
+    "other": {
+      "count": 184,
+      "errors": 0,
+      "p50Ms": 7.483957999999802,
+      "p95Ms": 14.434833999999682,
+      "p99Ms": 17.87420899999961,
+      "maxMs": 19.32562500000131
+    }
+  },
+  "normal": {
+    "jobId": "1",
+    "submissionMs": 549.9444579999999,
+    "observedWallSeconds": 27.040298333,
+    "committedProcessingSeconds": 25.685,
+    "sustainedItemsPerSecond": 1946.6614755693986,
+    "progress": {
+      "jobId": "1",
+      "status": "completed",
+      "totalItems": 50000,
+      "applied": 50000,
+      "skippedConflict": 0,
+      "skippedNoop": 0,
+      "failed": 0,
+      "pending": 0,
+      "percentage": 100,
+      "createdAt": "2026-11-28T10:00:24.136Z",
+      "startedAt": "2026-11-28T10:00:25.127Z",
+      "completedAt": "2026-11-28T10:00:50.812Z",
+      "lastHeartbeat": "2026-11-28T10:00:50.824Z",
+      "lastError": null,
+      "lease": {
+        "owner": null,
+        "generation": "250",
+        "expiresAt": null,
+        "expired": false
+      }
+    },
+    "correctness": {
+      "items": 50000,
+      "applied": 50000,
+      "pending": 0,
+      "conflicts": 0,
+      "noops": 0,
+      "failed": 0,
+      "final_stage_and_version": 50000,
+      "transitions": 50000,
+      "unique_transition_items": 50000
+    },
+    "interactive": {
+      "same": {
+        "count": 492,
+        "errors": 0,
+        "p50Ms": 8.990292000002228,
+        "p95Ms": 17.86408400000073,
+        "p99Ms": 21.293541999999434,
+        "maxMs": 26.42541699999856
+      },
+      "other": {
+        "count": 524,
+        "errors": 0,
+        "p50Ms": 2.2040839999972377,
+        "p95Ms": 4.537916999999652,
+        "p99Ms": 11.485500000002503,
+        "maxMs": 13.54766699999891
+      }
+    }
+  },
+  "recovery": {
+    "jobId": "2",
+    "submissionMs": 483.0765420000025,
+    "observedWallSeconds": 28.264354332999996,
+    "committedProcessingSeconds": 27.048,
+    "sustainedItemsPerSecond": 1848.5655131617866,
+    "progress": {
+      "jobId": "2",
+      "status": "completed",
+      "totalItems": 50000,
+      "applied": 50000,
+      "skippedConflict": 0,
+      "skippedNoop": 0,
+      "failed": 0,
+      "pending": 0,
+      "percentage": 100,
+      "createdAt": "2026-11-28T10:00:51.259Z",
+      "startedAt": "2026-11-28T10:00:52.203Z",
+      "completedAt": "2026-11-28T10:01:19.251Z",
+      "lastHeartbeat": "2026-11-28T10:01:19.271Z",
+      "lastError": null,
+      "lease": {
+        "owner": null,
+        "generation": "250",
+        "expiresAt": null,
+        "expired": false
+      }
+    },
+    "correctness": {
+      "items": 50000,
+      "applied": 50000,
+      "pending": 0,
+      "conflicts": 0,
+      "noops": 0,
+      "failed": 0,
+      "final_stage_and_version": 50000,
+      "transitions": 50000,
+      "unique_transition_items": 50000
+    },
+    "interactive": {
+      "same": {
+        "count": 462,
+        "errors": 0,
+        "p50Ms": 22.3872080000001,
+        "p95Ms": 30.514792000001762,
+        "p99Ms": 34.07312499999534,
+        "maxMs": 58.55249999999796
+      },
+      "other": {
+        "count": 552,
+        "errors": 0,
+        "p50Ms": 1.7813339999993332,
+        "p95Ms": 3.584208000000217,
+        "p99Ms": 5.688500000003842,
+        "maxMs": 28.75487499999872
+      }
+    },
+    "killApplied": 30000,
+    "committedAtKill": {
+      "jobId": "2",
+      "status": "queued",
+      "totalItems": 50000,
+      "applied": 30200,
+      "skippedConflict": 0,
+      "skippedNoop": 0,
+      "failed": 0,
+      "pending": 19800,
+      "percentage": 60.4,
+      "createdAt": "2026-11-28T10:00:51.259Z",
+      "startedAt": "2026-11-28T10:00:52.203Z",
+      "completedAt": null,
+      "lastHeartbeat": "2026-11-28T10:01:07.872Z",
+      "lastError": null,
+      "lease": {
+        "owner": null,
+        "generation": "151",
+        "expiresAt": null,
+        "expired": false
+      }
+    },
+    "killCommandAndObservationSeconds": 0.2732871249999953,
+    "restartCommandSeconds": 0.7097531250000029,
+    "restartToObservedCompletionSeconds": 11.442056040999995
+  },
+  "finishedAt": "2026-11-28T10:01:19.703Z",
+  "environment": {
+    "capturedAt": "2026-11-28T10:04:55.480Z",
+    "host": {
+      "platform": "darwin",
+      "release": "25.6.0",
+      "macOSVersion": "26.6.2",
+      "cpu": "Apple M2",
+      "logicalCpus": 8,
+      "memoryBytes": 17179869184,
+      "node": "v24.16.0"
+    },
+    "docker": {
+      "serverVersion": "29.9.3",
+      "logicalCpus": 8,
+      "memoryBytes": 8319705088
+    },
+    "worker": {
+      "node": "v24.22.3",
+      "settings": {
+        "chunk": "200",
+        "pace": "25",
+        "workerConcurrency": "1",
+        "apiPool": "10",
+        "workerPool": "5",
+        "lease": "30000",
+        "recovery": "30000",
+        "processingEnabled": "true"
+      }
+    },
+    "redis": {
+      "version": "Redis server v=8.10.3 sha=00000000:1 malloc=jemalloc-5.3.0 bits=64 build=9de0651bc3cac73e",
+      "config": {
+        "maxmemory": "0",
+        "save": "3600 1 300 100 60 10000",
+        "appendonly": "no",
+        "maxmemory-policy": "noeviction"
+      }
+    },
+    "smallCounts": [
+      {
+        "id": "2",
+        "name": "Benchmark small 1",
+        "opportunities": 3000
+      },
+      {
+        "id": "3",
+        "name": "Benchmark small 2",
+        "opportunities": 3000
+      },
+      {
+        "id": "4",
+        "name": "Benchmark small 3",
+        "opportunities": 3000
+      },
+      {
+        "id": "5",
+        "name": "Benchmark small 4",
+        "opportunities": 3000
+      },
+      {
+        "id": "6",
+        "name": "Benchmark small 5",
+        "opportunities": 3000
+      }
+    ],
+    "capturedAfterMeasurement": true
+  },
+  "emptyPendingItemsPlan": {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 0.12,
+      "Total Cost": 5.9,
+      "Plan Rows": 1,
+      "Plan Width": 8,
+      "Actual Startup Time": 0.007,
+      "Actual Total Time": 0.007,
+      "Actual Rows": 0,
+      "Actual Loops": 1,
+      "Shared Hit Blocks": 1,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0,
+      "Plans": [
+        {
+          "Node Type": "Index Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Scan Direction": "Forward",
+          "Index Name": "bulk_job_items_pending_idx",
+          "Relation Name": "bulk_job_items",
+          "Alias": "bulk_job_items",
+          "Startup Cost": 0.12,
+          "Total Cost": 5.9,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Startup Time": 0.006,
+          "Actual Total Time": 0.007,
+          "Actual Rows": 0,
+          "Actual Loops": 1,
+          "Index Cond": "(job_id = '2'::bigint)",
+          "Rows Removed by Index Recheck": 0,
+          "Filter": "(workspace_id = '1'::bigint)",
+          "Rows Removed by Filter": 0,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        }
+      ]
+    },
+    "Planning": {
+      "Shared Hit Blocks": 81,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning Time": 0.144,
+    "Triggers": [],
+    "Execution Time": 0.014
+  }
+}

@@ -1,6 +1,6 @@
 # Dealflow engine
 
-Phase 6 bulk processing, progress, recovery and resource controls implemented. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. Large dataset seeding and performance benchmarks are not implemented yet. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
+Phase 7 includes bulk processing, recovery, resource controls, isolated large-scale seeding and measured performance benchmarks. This is a NestJS backend intended to support safe asynchronous bulk opportunity stage moves. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ Tests run Jest with Node's experimental VM modules option to load NestJS's ESM p
 
 ## What comes later
 
-Later approved phases add large-scale seeding, real measurements and final hardening. See `DESIGN.md` for the proposed architecture and `BENCHMARKS.md` for the measurement plan. No performance or durability claims have been measured yet.
+Final hardening and a clean-machine verification workflow remain. See `DESIGN.md` for the architecture and [BENCHMARKS.md](BENCHMARKS.md) for the measured results, limitations and isolated reproduction instructions.
 
 ## Phase 2: opportunity APIs
 
