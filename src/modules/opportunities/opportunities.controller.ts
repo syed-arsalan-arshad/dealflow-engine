@@ -7,7 +7,7 @@ import {
   Post,
   Query,
 } from "@nestjs/common";
-import { ApiHeader, ApiTags } from "@nestjs/swagger";
+import { ApiHeader, ApiParam, ApiTags } from "@nestjs/swagger";
 import { BigintIdPipe } from "../../common/bigint-id";
 import { WorkspaceId } from "../../common/workspace";
 import {
@@ -18,6 +18,7 @@ import {
 import { OpportunitiesService } from "./opportunities.service";
 @ApiTags("opportunities")
 @ApiHeader({ name: "X-Workspace-Id", required: true })
+@ApiParam({ name: "workspaceId", type: String, example: "1" })
 @Controller("workspaces/:workspaceId/opportunities")
 export class OpportunitiesController {
   constructor(private readonly service: OpportunitiesService) {}

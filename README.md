@@ -2,6 +2,12 @@
 
 A NestJS backend for safe asynchronous bulk opportunity stage moves, with recovery, resource controls, isolated large-scale seeding and measured performance benchmarks. PostgreSQL is intended as the durable source of truth; Redis and BullMQ are queue infrastructure.
 
+## Live demo
+
+The [interactive API documentation](https://dealflow-engine-production-2f31a05d.up.railway.app/docs) is hosted on Railway's trial. It may become unavailable when trial time or credits run out. This is a shared, unauthenticated demo: use synthetic data only, and expect its contents to change as people test it.
+
+For the seeded workspace, use `workspaceId` and `X-Workspace-Id` both set to `1`; stage `1` is New and stage `2` is Qualified. In Swagger, expand `GET /workspaces/{workspaceId}/opportunities`, click **Try it out**, fill in the workspace ID and header, then execute. To try a bulk move, use the same workspace values and a new `Idempotency-Key` (for example `review-demo-001`) with `{"destinationStageId":"2","filters":{"stageId":"1","ownerId":"demo-owner"}}`. The response supplies a job ID; use it with the progress endpoint. Repeat the same request with the same key to retrieve the same job. Use a new key to perform a different move. Because the fixture is shared, a filter can match zero opportunities if they have already been moved; inspect the list or move them back using destination `1` and source stage `2`.
+
 ## Prerequisites
 
 Node.js 24.15 or newer in the 24.x line, npm, and Docker with Compose and a running container engine. Do not point these commands at production data.

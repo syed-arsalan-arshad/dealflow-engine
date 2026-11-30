@@ -7,7 +7,7 @@ import {
   HttpCode,
   Post,
 } from "@nestjs/common";
-import { ApiHeader, ApiTags } from "@nestjs/swagger";
+import { ApiHeader, ApiParam, ApiTags } from "@nestjs/swagger";
 import { BigintIdPipe } from "../../common/bigint-id";
 import { BulkProgressService } from "./bulk-progress.service";
 import { WorkspaceId } from "../../common/workspace";
@@ -15,6 +15,7 @@ import { CreateBulkJobDto } from "./dto/create-bulk-job.dto";
 import { BulkJobsService } from "./bulk-jobs.service";
 @ApiTags("bulk-stage-moves")
 @ApiHeader({ name: "X-Workspace-Id", required: true })
+@ApiParam({ name: "workspaceId", type: String, example: "1" })
 @Controller("workspaces/:workspaceId/bulk-stage-moves")
 export class BulkJobsController {
   constructor(
