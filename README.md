@@ -27,6 +27,8 @@ docker compose up --build
 
 The sample password is for isolated local development only; set your own in `.env`. Compose supplies its service hostnames to the API and worker. Compose runs migrations to completion before starting the API and worker. The API listens at `http://localhost:3000` by default. When processing is enabled, the worker publishes outbox events and processes bulk jobs. Compose keeps PostgreSQL data in the `postgres_data` volume. `docker compose down` stops services without deleting that volume.
 
+Hosted Redis services can supply `REDIS_USERNAME` and `REDIS_PASSWORD` in the API and worker environment; both are optional for local Redis. `scripts/seed-demo.mjs` provides an opt-in five-opportunity demo fixture when `DEMO_SEED_ENABLED=true`; run migrations before seeding. It creates a workspace named `Demo workspace` and prints its generated IDs. Use only synthetic data in a public demo: workspace headers are not authentication.
+
 ```sh
 curl -s http://localhost:3000/health/live
 # {"status":"ok"}

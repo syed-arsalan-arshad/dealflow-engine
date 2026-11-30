@@ -11,6 +11,8 @@ export class RedisHealthService {
     const client = new Redis({
       host: this.config.get("REDIS_HOST", { infer: true }),
       port: this.config.get("REDIS_PORT", { infer: true }),
+      username: this.config.get("REDIS_USERNAME", { infer: true }),
+      password: this.config.get("REDIS_PASSWORD", { infer: true }),
       lazyConnect: true,
       enableOfflineQueue: false,
       retryStrategy: () => null,

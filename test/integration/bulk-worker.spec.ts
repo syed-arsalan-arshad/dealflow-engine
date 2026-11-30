@@ -49,6 +49,7 @@ describe("bulk worker and outbox", () => {
     postgres = await new PostgreSqlContainer("postgres:17-alpine").start();
     redis = await new GenericContainer("redis:8-alpine")
       .withExposedPorts(6379)
+      .withCommand(["redis-server", "--requirepass", "test-redis-password"])
       .start();
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -62,6 +63,8 @@ describe("bulk worker and outbox", () => {
       WORKER_DB_POOL_SIZE: "5",
       REDIS_HOST: redis.getHost(),
       REDIS_PORT: String(redis.getMappedPort(6379)),
+      REDIS_USERNAME: "default",
+      REDIS_PASSWORD: "test-redis-password",
       BULK_PROCESSING_ENABLED: "true",
       BULK_CHUNK_SIZE: "2",
       BULK_WORKER_CONCURRENCY: "2",

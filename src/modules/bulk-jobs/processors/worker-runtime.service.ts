@@ -58,6 +58,8 @@ export class WorkerRuntimeService
         connection: {
           host: this.config.get("REDIS_HOST", { infer: true }),
           port: this.config.get("REDIS_PORT", { infer: true }),
+          username: this.config.get("REDIS_USERNAME", { infer: true }),
+          password: this.config.get("REDIS_PASSWORD", { infer: true }),
           maxRetriesPerRequest: null,
         },
         concurrency: this.config.get("BULK_WORKER_CONCURRENCY", {

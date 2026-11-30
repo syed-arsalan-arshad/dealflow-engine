@@ -370,16 +370,6 @@ describe("bulk isolation and concurrency", () => {
       { workspaceId: one.ws, jobId: a },
       { jobId: "process-block", attempts: 5 },
     );
-    await queue.add(
-      "process-bulk-job",
-      { workspaceId: one.ws, jobId: b },
-      { jobId: "process-same", attempts: 5 },
-    );
-    await queue.add(
-      "process-bulk-job",
-      { workspaceId: two.ws, jobId: c },
-      { jobId: "process-other", attempts: 5 },
-    );
     await db.query(
       "UPDATE outbox_events SET published_at=now() WHERE (workspace_id=$1 AND job_id=ANY($2::bigint[])) OR (workspace_id=$3 AND job_id=$4)",
       [one.ws, [a, b], two.ws, c],
@@ -404,6 +394,17 @@ describe("bulk isolation and concurrency", () => {
               "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event='advisory') AS waiting",
             )
           )[0].waiting,
+      );
+      // Enqueue competitors only after the first job holds the workspace lease.
+      await queue.add(
+        "process-bulk-job",
+        { workspaceId: one.ws, jobId: b },
+        { jobId: "process-same", attempts: 5 },
+      );
+      await queue.add(
+        "process-bulk-job",
+        { workspaceId: two.ws, jobId: c },
+        { jobId: "process-other", attempts: 5 },
       );
       // The blocked workspace holds one lease. Another process must finish another workspace's job.
       await waitUntil(

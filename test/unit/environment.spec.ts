@@ -29,6 +29,15 @@ describe("environment validation", () => {
     expect(databaseOptions(env, "worker").extra).toMatchObject({ max: 5 });
     expect(databaseOptions(env, "api").synchronize).toBe(false);
   });
+  it("accepts optional Redis credentials for hosted Redis", () => {
+    expect(
+      validateEnvironment({
+        ...valid,
+        REDIS_USERNAME: "default",
+        REDIS_PASSWORD: "secret",
+      }),
+    ).toMatchObject({ REDIS_USERNAME: "default", REDIS_PASSWORD: "secret" });
+  });
   it.each([
     ["DATABASE_PASSWORD", ""],
     ["PORT", "0"],

@@ -30,6 +30,8 @@ export class AppModule {
             connection: {
               host: config.get("REDIS_HOST", { infer: true }),
               port: config.get("REDIS_PORT", { infer: true }),
+              username: config.get("REDIS_USERNAME", { infer: true }),
+              password: config.get("REDIS_PASSWORD", { infer: true }),
               maxRetriesPerRequest: 1,
               connectTimeout: 5000,
               enableOfflineQueue: false,
@@ -62,6 +64,8 @@ function configToEnvironment(
     WORKER_DB_POOL_SIZE: config.get("WORKER_DB_POOL_SIZE", { infer: true }),
     REDIS_HOST: config.get("REDIS_HOST", { infer: true }),
     REDIS_PORT: config.get("REDIS_PORT", { infer: true }),
+    REDIS_USERNAME: config.get("REDIS_USERNAME", { infer: true }),
+    REDIS_PASSWORD: config.get("REDIS_PASSWORD", { infer: true }),
     BULK_CHUNK_SIZE: config.get("BULK_CHUNK_SIZE", { infer: true }),
     BULK_WORKER_CONCURRENCY: config.get("BULK_WORKER_CONCURRENCY", {
       infer: true,

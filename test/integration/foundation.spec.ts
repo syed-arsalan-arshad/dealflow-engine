@@ -9,6 +9,8 @@ import {
 } from "@testcontainers/postgresql";
 import { GenericContainer, StartedTestContainer } from "testcontainers";
 import request from "supertest";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { AppModule } from "../../src/app.module";
 import { DataSource } from "typeorm";
 import { getQueueToken } from "@nestjs/bullmq";
@@ -147,5 +149,26 @@ describe("foundation with PostgreSQL and Redis", () => {
     await expect(
       worker.get(RedisHealthService).ping(),
     ).resolves.toBeUndefined();
+  });
+
+  it("seeds the demo workspace idempotently without changing existing data", async () => {
+    const db = app.get(DataSource);
+    const existing = await db.query(
+      "INSERT INTO workspaces(name) VALUES ('Existing workspace') RETURNING id",
+    );
+    const run = promisify(execFile);
+    const env = { ...process.env, DEMO_SEED_ENABLED: "true" };
+    await run(process.execPath, ["scripts/seed-demo.mjs"], { env });
+    await run(process.execPath, ["scripts/seed-demo.mjs"], { env });
+    expect(
+      await db.query(
+        "SELECT COUNT(*)::int AS count FROM opportunities o JOIN workspaces w ON w.id=o.workspace_id WHERE w.name='Demo workspace'",
+      ),
+    ).toEqual([{ count: 5 }]);
+    expect(
+      await db.query("SELECT name FROM workspaces WHERE id=$1", [
+        existing[0].id,
+      ]),
+    ).toEqual([{ name: "Existing workspace" }]);
   });
 });

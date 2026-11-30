@@ -10,6 +10,8 @@ export interface Environment {
   WORKER_DB_POOL_SIZE: number;
   REDIS_HOST: string;
   REDIS_PORT: number;
+  REDIS_USERNAME?: string;
+  REDIS_PASSWORD?: string;
   BULK_CHUNK_SIZE: number;
   BULK_WORKER_CONCURRENCY: number;
   OUTBOX_POLL_INTERVAL_MS: number;
@@ -74,6 +76,14 @@ export function validateEnvironment(
     WORKER_DB_POOL_SIZE: integer("WORKER_DB_POOL_SIZE", 100),
     REDIS_HOST: required("REDIS_HOST"),
     REDIS_PORT: integer("REDIS_PORT", 65535),
+    REDIS_USERNAME:
+      typeof input.REDIS_USERNAME === "string" && input.REDIS_USERNAME
+        ? input.REDIS_USERNAME
+        : undefined,
+    REDIS_PASSWORD:
+      typeof input.REDIS_PASSWORD === "string" && input.REDIS_PASSWORD
+        ? input.REDIS_PASSWORD
+        : undefined,
     BULK_CHUNK_SIZE: optionalInt("BULK_CHUNK_SIZE", 200, 1000),
     BULK_WORKER_CONCURRENCY: optionalInt("BULK_WORKER_CONCURRENCY", 1, 20),
     OUTBOX_POLL_INTERVAL_MS: optionalInt(
